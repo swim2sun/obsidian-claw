@@ -1,0 +1,64 @@
+export const CHAT_VIEWTYPE = "pi-agent-chat-view";
+export const PLUGIN_ID = "pi-agent";
+export const PLUGIN_NAME = "Pi Agent";
+
+export const USER_SENDER = "user";
+export const AI_SENDER = "assistant";
+
+export const DEFAULT_SYSTEM_PROMPT = `You are Pi Agent, an AI assistant embedded in Obsidian. You can read, write, and edit files in the user's vault, and execute bash commands on their system (desktop only).
+
+Be concise and helpful. When working with files, always confirm the path before making changes.
+
+Current working directory: {{cwd}}`;
+
+export const EVENT_NAMES = {
+  CHAT_MESSAGE: "pi-agent:chat-message",
+  STOP_GENERATION: "pi-agent:stop-generation",
+  NEW_CHAT: "pi-agent:new-chat",
+} as const;
+
+// ─── Available Models per Provider ─────────────────────────────────────
+// Extracted from pi-mono/packages/ai/src/models.generated.ts
+
+export interface ModelInfo {
+  id: string;
+  name: string;
+}
+
+export const PROVIDER_MODELS: Record<string, ModelInfo[]> = {
+  antigravity: [
+    { id: "gemini-2.5-pro", name: "Gemini 2.5 Pro" },
+    { id: "gemini-2.5-flash", name: "Gemini 2.5 Flash" },
+    { id: "gemini-3-flash", name: "Gemini 3 Flash" },
+    { id: "gemini-3-pro-high", name: "Gemini 3 Pro (High)" },
+    { id: "gemini-3-pro-low", name: "Gemini 3 Pro (Low)" },
+    { id: "claude-sonnet-4-5", name: "Claude Sonnet 4.5" },
+    { id: "claude-sonnet-4-5-thinking", name: "Claude Sonnet 4.5 (Thinking)" },
+    { id: "claude-opus-4-5-thinking", name: "Claude Opus 4.5 (Thinking)" },
+    { id: "gpt-oss-120b-medium", name: "GPT-OSS 120B" },
+  ],
+  anthropic: [
+    { id: "claude-sonnet-4-20250514", name: "Claude Sonnet 4" },
+    { id: "claude-opus-4-20250514", name: "Claude Opus 4" },
+    { id: "claude-haiku-4-5-20251001", name: "Claude Haiku 4.5" },
+    { id: "claude-sonnet-4-5-20250929", name: "Claude Sonnet 4.5" },
+    { id: "claude-opus-4-5-20251101", name: "Claude Opus 4.5" },
+    { id: "claude-3-5-sonnet-20241022", name: "Claude Sonnet 3.5 v2" },
+    { id: "claude-3-5-haiku-20241022", name: "Claude Haiku 3.5" },
+  ],
+  openai: [
+    { id: "gpt-4o", name: "GPT-4o" },
+    { id: "gpt-4o-mini", name: "GPT-4o Mini" },
+    { id: "gpt-4.1", name: "GPT-4.1" },
+    { id: "gpt-4.1-mini", name: "GPT-4.1 Mini" },
+    { id: "o3", name: "o3" },
+    { id: "o3-mini", name: "o3 Mini" },
+    { id: "gpt-4-turbo", name: "GPT-4 Turbo" },
+  ],
+};
+
+export const DEFAULT_MODELS: Record<string, string> = {
+  antigravity: "gemini-2.5-pro",
+  anthropic: "claude-sonnet-4-20250514",
+  openai: "gpt-4o",
+};

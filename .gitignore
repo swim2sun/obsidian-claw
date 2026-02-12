@@ -1,0 +1,18 @@
+# Build output
+main.js
+styles.css
+*.js.map
+
+# Dependencies
+node_modules/
+
+# Obsidian plugin data (user settings)
+data.json
+
+# IDE
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,64 @@
+export interface ChatMessage {
+  id: string;
+  sender: "user" | "assistant";
+  content: string;
+  timestamp: number;
+  isStreaming?: boolean;
+  toolCalls?: ToolCallInfo[];
+  isErrorMessage?: boolean;
+}
+
+export interface ToolCallInfo {
+  id: string;
+  toolName: string;
+  displayName: string;
+  args: Record<string, unknown>;
+  result?: string;
+  isExecuting: boolean;
+  error?: string;
+}
+
+export interface AntigravityCredentials {
+  refreshToken: string;
+  accessToken: string;
+  expiresAt: number; // timestamp in ms
+  projectId: string;
+  email?: string;
+}
+
+export interface PiAgentSettings {
+  // LLM Provider settings
+  provider: string;
+  modelId: string;
+  apiKey: string;
+
+  // Antigravity OAuth credentials (stored persistently)
+  antigravityCredentials: AntigravityCredentials | null;
+
+  // Agent settings
+  systemPrompt: string;
+  enableBash: boolean;
+  bashConfirmation: boolean;
+  bashTimeout: number;
+  bashBlacklist: string[];
+
+  // Tool settings
+  enabledTools: string[];
+
+  // UI settings
+  showToolResults: boolean;
+}
+
+export const DEFAULT_SETTINGS: PiAgentSettings = {
+  provider: "antigravity",
+  modelId: "gemini-2.5-pro",
+  apiKey: "",
+  antigravityCredentials: null,
+  systemPrompt: "",
+  enableBash: true,
+  bashConfirmation: true,
+  bashTimeout: 30000,
+  bashBlacklist: ["rm -rf /", "sudo rm", "mkfs", "dd if=", "> /dev/"],
+  enabledTools: ["read", "bash", "edit", "write"],
+  showToolResults: true,
+};

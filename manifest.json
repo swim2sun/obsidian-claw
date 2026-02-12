@@ -1,0 +1,9 @@
+{
+  "id": "pi-agent",
+  "name": "Pi Agent",
+  "version": "0.1.0",
+  "minAppVersion": "0.15.0",
+  "description": "An AI coding agent powered by pi-coding-agent for Obsidian. Read, write, edit files, execute bash commands, and use skills.",
+  "author": "xiangyang",
+  "isDesktopOnly": false
+}
