@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { App, MarkdownRenderer, Component } from "obsidian";
+import { App } from "obsidian";
 import type PiAgentPlugin from "@/main";
 import { AI_SENDER, USER_SENDER } from "@/constants";
 import type { ChatMessage } from "@/types";
@@ -34,7 +34,12 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
     return () => {
       llmServiceRef.current = null;
     };
-  }, [plugin.settings.provider, plugin.settings.modelId, plugin.settings.apiKey, plugin.settings.antigravityCredentials]);
+  }, [
+    plugin.settings.provider,
+    plugin.settings.modelId,
+    plugin.settings.apiKey,
+    plugin.settings.antigravityCredentials,
+  ]);
 
   const generateId = () => {
     return Date.now().toString(36) + Math.random().toString(36).substr(2);
@@ -70,7 +75,10 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
         // Build messages for LLM
         const allMessages = [...messages, userMessage];
         const llmMessages = allMessages.map((msg) => ({
-          role: msg.sender === USER_SENDER ? ("user" as const) : ("assistant" as const),
+          role:
+            msg.sender === USER_SENDER
+              ? ("user" as const)
+              : ("assistant" as const),
           content: msg.content,
         }));
 
@@ -133,22 +141,25 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
     setIsLoading(false);
   }, []);
 
+  const handleDeleteMessage = useCallback((id: string) => {
+    setMessages((prev) => prev.filter((msg) => msg.id !== id));
+  }, []);
+
   return (
     <div className="pi-agent-chat">
-      <ChatControls
-        settings={plugin.settings}
-        onNewChat={handleNewChat}
-      />
+      <ChatControls settings={plugin.settings} onNewChat={handleNewChat} />
       <ChatMessages
         messages={messages}
         currentStreamingText={currentStreamingText}
         isLoading={isLoading}
         app={app}
+        onDeleteMessage={handleDeleteMessage}
       />
       <ChatInput
         onSend={handleSendMessage}
         onStop={handleStopGeneration}
         isLoading={isLoading}
+        settings={plugin.settings}
       />
     </div>
   );

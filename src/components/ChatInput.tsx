@@ -1,13 +1,54 @@
 import * as React from "react";
 import { useCallback, useRef, useState } from "react";
+import type { PiAgentSettings } from "@/types";
+
+// ─── Icons ────────────────────────────────────────────────────────────────
+
+const SendIcon: React.FC = () => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="m5 12 7-7 7 7" />
+    <path d="M12 19V5" />
+  </svg>
+);
+
+const StopIcon: React.FC = () => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    stroke="none"
+  >
+    <rect x="6" y="6" width="12" height="12" rx="2" />
+  </svg>
+);
+
+// ─── Component ────────────────────────────────────────────────────────────
 
 interface ChatInputProps {
   onSend: (message: string) => void;
   onStop: () => void;
   isLoading: boolean;
+  settings: PiAgentSettings;
 }
 
-export const ChatInput: React.FC<ChatInputProps> = ({ onSend, onStop, isLoading }) => {
+export const ChatInput: React.FC<ChatInputProps> = ({
+  onSend,
+  onStop,
+  isLoading,
+  settings,
+}) => {
   const [input, setInput] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -15,7 +56,6 @@ export const ChatInput: React.FC<ChatInputProps> = ({ onSend, onStop, isLoading 
     if (input.trim() && !isLoading) {
       onSend(input);
       setInput("");
-      // Reset textarea height
       if (textareaRef.current) {
         textareaRef.current.style.height = "auto";
       }
@@ -32,49 +72,66 @@ export const ChatInput: React.FC<ChatInputProps> = ({ onSend, onStop, isLoading 
     [handleSend]
   );
 
-  const handleInput = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setInput(e.target.value);
-    // Auto-resize textarea
-    const textarea = e.target;
-    textarea.style.height = "auto";
-    textarea.style.height = Math.min(textarea.scrollHeight, 200) + "px";
-  }, []);
+  const handleInput = useCallback(
+    (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+      setInput(e.target.value);
+      const textarea = e.target;
+      textarea.style.height = "auto";
+      textarea.style.height = Math.min(textarea.scrollHeight, 200) + "px";
+    },
+    []
+  );
+
+  const statusText = (): string => {
+    if (
+      settings.provider === "antigravity" &&
+      settings.antigravityCredentials?.email
+    ) {
+      return `${settings.antigravityCredentials.email} · ${settings.modelId}`;
+    }
+    return "Enter ↵ send · Shift+Enter newline";
+  };
 
   return (
     <div className="pi-agent-input">
-      <div className="tw-flex tw-gap-2 tw-items-end">
+      {/* Input container with border */}
+      <div className="pi-agent-input-container">
         <textarea
           ref={textareaRef}
           value={input}
           onChange={handleInput}
           onKeyDown={handleKeyDown}
           placeholder="Ask Pi Agent anything..."
-          className="tw-flex-1 tw-resize-none tw-bg-modifier-form-field tw-text-normal tw-rounded-md tw-p-2 tw-border tw-border-border focus:tw-border-border-focus focus:tw-outline-none tw-text-small"
+          className="pi-agent-textarea"
           rows={1}
           disabled={isLoading}
-          style={{ minHeight: "38px", maxHeight: "200px", fontSize: "var(--font-ui-small)" }}
         />
-        {isLoading ? (
-          <button
-            onClick={onStop}
-            className="tw-bg-interactive-accent tw-text-on-accent tw-rounded-md tw-px-3 tw-py-2 tw-cursor-pointer hover:tw-bg-interactive-accent-hover tw-flex-shrink-0"
-            title="Stop generation"
-          >
-            ⏹
-          </button>
-        ) : (
-          <button
-            onClick={handleSend}
-            disabled={!input.trim()}
-            className="tw-bg-interactive-accent tw-text-on-accent tw-rounded-md tw-px-3 tw-py-2 tw-cursor-pointer hover:tw-bg-interactive-accent-hover disabled:tw-opacity-50 disabled:tw-cursor-default tw-flex-shrink-0"
-            title="Send message"
-          >
-            ↑
-          </button>
-        )}
-      </div>
-      <div className="tw-text-faint tw-mt-1 tw-text-center" style={{ fontSize: "var(--font-smallest)" }}>
-        Press Enter to send • Shift+Enter for new line
+
+        {/* Bottom bar: status + send button */}
+        <div className="pi-agent-input-footer">
+          <span className="pi-agent-input-status">{statusText()}</span>
+
+          {isLoading ? (
+            <button
+              onClick={onStop}
+              className="pi-agent-send-btn stop"
+              title="Stop generation"
+              aria-label="Stop generation"
+            >
+              <StopIcon />
+            </button>
+          ) : (
+            <button
+              onClick={handleSend}
+              disabled={!input.trim()}
+              className="pi-agent-send-btn"
+              title="Send message (Enter)"
+              aria-label="Send message"
+            >
+              <SendIcon />
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

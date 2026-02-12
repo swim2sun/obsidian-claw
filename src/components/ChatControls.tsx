@@ -6,26 +6,47 @@ interface ChatControlsProps {
   onNewChat: () => void;
 }
 
-export const ChatControls: React.FC<ChatControlsProps> = ({ settings, onNewChat }) => {
+export const ChatControls: React.FC<ChatControlsProps> = ({
+  settings,
+  onNewChat,
+}) => {
+  const isAntigravity = settings.provider === "antigravity";
+  const isConnected =
+    !isAntigravity || !!settings.antigravityCredentials;
+
+  const providerLabel = (): string => {
+    switch (settings.provider) {
+      case "antigravity":
+        return "Antigravity";
+      case "anthropic":
+        return "Anthropic";
+      case "openai":
+        return "OpenAI";
+      default:
+        return settings.provider;
+    }
+  };
+
   return (
-    <div className="tw-flex tw-items-center tw-justify-between tw-px-2 tw-py-1 tw-border-b tw-border-border">
-      {/* Left: model info */}
-      <div className="tw-flex tw-items-center tw-gap-2">
-        <span className="tw-text-smallest tw-text-muted" title={`${settings.provider}/${settings.modelId}`}>
-          🤖 {settings.modelId || "No model selected"}
-          {settings.provider === "antigravity" && !settings.antigravityCredentials && (
-            <span className="tw-text-error tw-ml-1" title="Not logged in — go to Settings to authenticate">
-              (not logged in)
-            </span>
-          )}
-        </span>
+    <div className="pi-agent-controls">
+      {/* Left: Model info with connection status */}
+      <div
+        className="pi-agent-model-label"
+        title={`${providerLabel()} / ${settings.modelId}`}
+      >
+        <span
+          className={`provider-dot ${isConnected ? "connected" : "disconnected"}`}
+        />
+        <span>{settings.modelId || "No model"}</span>
       </div>
 
-      {/* Right: actions */}
+      {/* Right: action buttons */}
       <div className="tw-flex tw-items-center tw-gap-1">
+        {/* New Chat */}
         <button
           onClick={onNewChat}
-          className="tw-p-1 tw-rounded tw-cursor-pointer hover:tw-bg-modifier-hover"
+          className="pi-agent-action-btn"
+          style={{ width: 28, height: 28 }}
           title="New Chat"
           aria-label="New Chat"
         >
@@ -40,7 +61,9 @@ export const ChatControls: React.FC<ChatControlsProps> = ({ settings, onNewChat 
             strokeLinecap="round"
             strokeLinejoin="round"
           >
-            <path d="M12 5v14M5 12h14" />
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+            <line x1="12" y1="8" x2="12" y2="14" />
+            <line x1="9" y1="11" x2="15" y2="11" />
           </svg>
         </button>
       </div>
