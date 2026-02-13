@@ -563,6 +563,8 @@ function getToolDisplayName(toolName: string): string {
     case "write": return "Write File";
     case "edit": return "Edit File";
     case "bash": return "Bash";
+    case "vault_search": return "Vault Search";
+    case "vault_info": return "Vault Info";
     default: return toolName;
   }
 }

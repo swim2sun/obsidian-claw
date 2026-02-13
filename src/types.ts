@@ -73,7 +73,7 @@ export const DEFAULT_SETTINGS: PiAgentSettings = {
   bashConfirmation: "smart",
   bashTimeout: 30000,
   bashBlacklist: ["rm -rf /", "sudo rm", "mkfs", "dd if=", "> /dev/"],
-  enabledTools: ["read", "bash", "edit", "write"],
+  enabledTools: ["read", "bash", "edit", "write", "vault_search", "vault_info"],
   disabledSkills: [],
   autoIncludeActiveNote: true,
   showToolResults: true,

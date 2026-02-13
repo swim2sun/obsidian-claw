@@ -105,6 +105,41 @@ const WriteIcon: React.FC<{ size?: number }> = ({ size = 14 }) => (
 
 // ─── Tool Icon Selector ─────────────────────────────────────────────────
 
+const SearchIcon: React.FC<{ size?: number }> = ({ size = 14 }) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <circle cx="11" cy="11" r="8" />
+    <path d="m21 21-4.3-4.3" />
+  </svg>
+);
+
+const InfoIcon: React.FC<{ size?: number }> = ({ size = 14 }) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <circle cx="12" cy="12" r="10" />
+    <path d="M12 16v-4" />
+    <path d="M12 8h.01" />
+  </svg>
+);
+
 function getToolIcon(toolName: string): React.ReactNode {
   switch (toolName) {
     case "bash":
@@ -115,6 +150,10 @@ function getToolIcon(toolName: string): React.ReactNode {
       return <EditIcon />;
     case "write":
       return <WriteIcon />;
+    case "vault_search":
+      return <SearchIcon />;
+    case "vault_info":
+      return <InfoIcon />;
     default:
       return <FileIcon />;
   }
@@ -145,11 +184,13 @@ function formatArgs(toolName: string, args: Record<string, unknown>): string {
     case "bash":
       return (args.command as string) || "";
     case "read":
-      return (args.path as string) || "";
     case "write":
-      return (args.path as string) || "";
     case "edit":
       return (args.path as string) || "";
+    case "vault_search":
+      return (args.query as string) || "";
+    case "vault_info":
+      return `${args.command || ""}${args.path ? " " + args.path : ""}`;
     default:
       return JSON.stringify(args, null, 2);
   }
@@ -237,9 +278,16 @@ const SingleToolCall: React.FC<SingleToolCallProps> = memo(({ toolCall }) => {
               <div className="pi-tool-call-section-label">
                 {toolCall.isExecuting ? "Output (streaming)" : "Result"}
               </div>
-              <pre ref={outputRef} className="pi-tool-call-output">
-                {toolCall.result || "(waiting...)"}
-              </pre>
+              {/* Diff-aware rendering for edit tool results */}
+              {!toolCall.isExecuting && toolCall.toolName === "edit" && toolCall.result && hasDiffContent(toolCall.result) ? (
+                <pre ref={outputRef} className="pi-tool-call-output pi-tool-call-diff">
+                  {renderDiffContent(toolCall.result)}
+                </pre>
+              ) : (
+                <pre ref={outputRef} className="pi-tool-call-output">
+                  {toolCall.result || "(waiting...)"}
+                </pre>
+              )}
             </div>
           )}
 
@@ -261,6 +309,36 @@ const SingleToolCall: React.FC<SingleToolCallProps> = memo(({ toolCall }) => {
 });
 
 SingleToolCall.displayName = "SingleToolCall";
+
+// ─── Diff helpers ───────────────────────────────────────────────────────
+
+/** Check if the result text contains diff content */
+function hasDiffContent(text: string): boolean {
+  return text.includes("--- a/") && text.includes("+++ b/");
+}
+
+/** Render diff content with line-level coloring using React elements */
+function renderDiffContent(text: string): React.ReactNode {
+  const lines = text.split("\n");
+  return lines.map((line, i) => {
+    let className = "";
+    if (line.startsWith("---") || line.startsWith("+++")) {
+      className = "pi-diff-header";
+    } else if (line.startsWith("@@")) {
+      className = "pi-diff-hunk";
+    } else if (line.startsWith("-")) {
+      className = "pi-diff-removed";
+    } else if (line.startsWith("+")) {
+      className = "pi-diff-added";
+    }
+    return (
+      <span key={i} className={className}>
+        {line}
+        {i < lines.length - 1 ? "\n" : ""}
+      </span>
+    );
+  });
+}
 
 // ─── ToolCallBanner (main export) ───────────────────────────────────────
 

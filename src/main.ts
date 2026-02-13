@@ -182,6 +182,59 @@ export default class PiAgentPlugin extends Plugin {
       },
     });
 
+    // ── Context menus ─────────────────────────────────────────────────
+
+    // Editor right-click menu: "Send to Pi Agent" (when text selected)
+    this.registerEvent(
+      this.app.workspace.on("editor-menu", (menu, editor, view) => {
+        const selection = editor.getSelection();
+        if (selection && selection.trim()) {
+          menu.addItem((item) => {
+            item
+              .setTitle("Send to Pi Agent")
+              .setIcon("bot")
+              .onClick(() => {
+                this.activateView().then(() => {
+                  setTimeout(() => {
+                    this.app.workspace.trigger("pi-agent:send-text", selection.trim());
+                  }, 200);
+                });
+              });
+          });
+
+          menu.addItem((item) => {
+            item
+              .setTitle("Ask Pi Agent about this...")
+              .setIcon("message-circle")
+              .onClick(() => {
+                new AskAboutSelectionModal(this.app, this, selection.trim()).open();
+              });
+          });
+        }
+      })
+    );
+
+    // File explorer right-click menu: "Analyze with Pi Agent"
+    this.registerEvent(
+      this.app.workspace.on("file-menu", (menu, file) => {
+        if (file.path.endsWith(".md")) {
+          menu.addItem((item) => {
+            item
+              .setTitle("Send to Pi Agent")
+              .setIcon("bot")
+              .onClick(async () => {
+                const refText = `@[[${file.path.replace(/\.md$/, "")}]] `;
+                this.activateView().then(() => {
+                  setTimeout(() => {
+                    this.app.workspace.trigger("pi-agent:send-text", refText);
+                  }, 200);
+                });
+              });
+          });
+        }
+      })
+    );
+
     // Register settings tab
     this.addSettingTab(new PiAgentSettingTab(this.app, this));
 

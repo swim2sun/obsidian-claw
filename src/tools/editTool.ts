@@ -155,7 +155,7 @@ export function createEditTool(cwd: string): ToolDefinition {
         );
 
         return {
-          content: `Successfully replaced text in ${filePath}.`,
+          content: `Successfully replaced text in ${filePath}.\n\n${diff}`,
           details: {
             type: "edit",
             path: filePath,

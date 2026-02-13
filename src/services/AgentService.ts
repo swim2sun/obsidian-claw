@@ -63,6 +63,7 @@ export class AgentService {
     const options: CreateToolsOptions = {
       cwd: vaultPath,
       settings: this.settings,
+      app: this.app,
       requestBashConfirmation: (command: string) => this.requestBashConfirmation(command),
     };
     this.tools = createTools(options);

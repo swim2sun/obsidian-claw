@@ -2,12 +2,15 @@
  * Tool registry — creates and manages available tools.
  */
 
+import type { App } from "obsidian";
 import { Platform } from "obsidian";
 import type { ToolDefinition } from "./types";
 import { createReadTool } from "./readTool";
 import { createWriteTool } from "./writeTool";
 import { createEditTool } from "./editTool";
 import { createBashTool, type BashToolOptions } from "./bashTool";
+import { createVaultSearchTool } from "./vaultSearchTool";
+import { createVaultInfoTool } from "./vaultInfoTool";
 import type { PiAgentSettings } from "@/types";
 
 export { type ToolDefinition, type ToolCall, type ToolCallStatus, type ToolResult } from "./types";
@@ -15,6 +18,7 @@ export { type ToolDefinition, type ToolCall, type ToolCallStatus, type ToolResul
 export interface CreateToolsOptions {
   cwd: string;
   settings: PiAgentSettings;
+  app: App;
   /** Hook called to request user confirmation for bash commands */
   requestBashConfirmation?: (command: string) => Promise<boolean>;
 }
@@ -23,7 +27,7 @@ export interface CreateToolsOptions {
  * Create all enabled tools based on settings and platform.
  */
 export function createTools(options: CreateToolsOptions): ToolDefinition[] {
-  const { cwd, settings, requestBashConfirmation } = options;
+  const { cwd, settings, app, requestBashConfirmation } = options;
   const tools: ToolDefinition[] = [];
 
   const enabled = new Set(settings.enabledTools);
@@ -52,6 +56,14 @@ export function createTools(options: CreateToolsOptions): ToolDefinition[] {
       requestConfirmation: requestBashConfirmation,
     };
     tools.push(createBashTool(cwd, bashOptions));
+  }
+
+  // Obsidian Vault tools — always available (they use Obsidian API, not Node.js)
+  if (enabled.has("vault_search")) {
+    tools.push(createVaultSearchTool(app));
+  }
+  if (enabled.has("vault_info")) {
+    tools.push(createVaultInfoTool(app));
   }
 
   return tools;

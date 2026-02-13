@@ -199,6 +199,8 @@ export class PiAgentSettingTab extends PluginSettingTab {
       { id: "write", name: "Write", desc: "Create or overwrite files" },
       { id: "edit", name: "Edit", desc: "Edit files with search/replace" },
       { id: "bash", name: "Bash", desc: "Execute shell commands (desktop only)" },
+      { id: "vault_search", name: "Vault Search", desc: "Search notes by content, title, or tags" },
+      { id: "vault_info", name: "Vault Info", desc: "Tags, links/backlinks, structure, recent notes" },
     ];
 
     for (const tool of toolOptions) {

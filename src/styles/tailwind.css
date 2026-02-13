@@ -906,6 +906,26 @@
   background-color: color-mix(in srgb, var(--text-error) 5%, var(--background-primary));
 }
 
+/* Diff styling */
+.pi-tool-call-diff .pi-diff-header {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.pi-tool-call-diff .pi-diff-hunk {
+  color: var(--text-accent);
+}
+
+.pi-tool-call-diff .pi-diff-removed {
+  color: var(--text-error);
+  background-color: color-mix(in srgb, var(--text-error) 8%, transparent);
+}
+
+.pi-tool-call-diff .pi-diff-added {
+  color: var(--text-success);
+  background-color: color-mix(in srgb, var(--text-success) 8%, transparent);
+}
+
 /* ─── Bash Confirm Modal ──────────────────────────────────────────────── */
 
 .pi-confirm-title {
