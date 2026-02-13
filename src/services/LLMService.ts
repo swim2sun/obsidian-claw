@@ -5,6 +5,13 @@
  * - Antigravity (Google Cloud Code Assist — OAuth, free)
  * - Anthropic (Claude — API key)
  * - OpenAI (GPT — API key)
+ * - Google Gemini (Direct API — API key)
+ * - OpenRouter (200+ models — API key)
+ * - Groq (fast inference — API key)
+ * - DeepSeek (DeepSeek models — API key)
+ * - xAI / Grok (API key)
+ * - Mistral AI (API key)
+ * - OpenAI-Compatible (custom endpoint — Ollama, vLLM, LM Studio, etc.)
  *
  * Message conversion logic follows pi-mono/packages/ai/src/providers/ — specifically:
  * - google-shared.ts: convertMessages, isThinkingPart, retainThoughtSignature, resolveThoughtSignature
@@ -24,7 +31,7 @@ import type {
   LLMResponse,
   StreamCallbacks,
 } from "@/services/agentTypes";
-import { DEFAULT_SYSTEM_PROMPT } from "@/constants";
+import { DEFAULT_SYSTEM_PROMPT, OPENAI_COMPATIBLE_PROVIDERS, PROVIDERS } from "@/constants";
 import { ensureValidToken } from "@/services/AntigravityOAuth";
 
 // ─── Antigravity Constants ─────────────────────────────────────────────
@@ -229,19 +236,38 @@ export class LLMService {
       }
     }
 
-    const { provider, modelId, apiKey } = this.settings;
+    const { provider, modelId, apiKey, baseUrl } = this.settings;
+    const providerInfo = PROVIDERS[provider];
 
     switch (provider) {
       case "antigravity":
         return this.streamAntigravityWithTools(messages, tools, systemPrompt, modelId, callbacks, signal);
+
       case "anthropic":
         if (!apiKey) throw new Error("No API key configured. Set your Anthropic API key in Claw settings.");
         return this.streamAnthropicWithTools(messages, tools, systemPrompt, modelId, apiKey, callbacks, signal);
-      case "openai":
-        if (!apiKey) throw new Error("No API key configured. Set your OpenAI API key in Claw settings.");
-        return this.streamOpenAIWithTools(messages, tools, systemPrompt, modelId, apiKey, callbacks, signal);
-      default:
+
+      case "google":
+        if (!apiKey) throw new Error("No API key configured. Set your Google AI API key in Claw settings.");
+        return this.streamGoogleGeminiWithTools(messages, tools, systemPrompt, modelId, apiKey, callbacks, signal);
+
+      default: {
+        // All OpenAI-compatible providers (openai, openrouter, groq, deepseek, xai, mistral, openai-compatible)
+        if (OPENAI_COMPATIBLE_PROVIDERS.has(provider)) {
+          const resolvedBaseUrl = baseUrl || providerInfo?.defaultBaseUrl || "";
+          const resolvedApiKey = apiKey || "";
+          // For openai-compatible, API key is optional (local models); for others it's required
+          if (provider !== "openai-compatible" && !resolvedApiKey) {
+            const name = providerInfo?.label || provider;
+            throw new Error(`No API key configured. Set your ${name} API key in Claw settings.`);
+          }
+          const extraHeaders = this.getProviderHeaders(provider);
+          return this.streamOpenAICompatibleWithTools(
+            messages, tools, systemPrompt, modelId, resolvedApiKey, resolvedBaseUrl, extraHeaders, callbacks, signal
+          );
+        }
         throw new Error(`Unsupported provider: ${provider}`);
+      }
     }
   }
 
@@ -1058,15 +1084,163 @@ export class LLMService {
   }
 
   // ═══════════════════════════════════════════════════════════════════════
-  //  OPENAI — with tool calling
+  //  GOOGLE GEMINI (Direct API) — with tool calling
+  //  Ref: pi-mono/packages/ai/src/providers/google.ts
   // ═══════════════════════════════════════════════════════════════════════
 
-  private async streamOpenAIWithTools(
+  private async streamGoogleGeminiWithTools(
     messages: AgentConversationMessage[],
     tools: ToolDefinition[],
     systemPrompt: string,
     model: string,
     apiKey: string,
+    callbacks: StreamCallbacks,
+    signal?: AbortSignal
+  ): Promise<LLMResponse> {
+    // Convert messages to Gemini format (reuse the Antigravity converter)
+    const contents = this.convertToGeminiContents(messages, model);
+
+    // System instruction
+    const systemInstruction = {
+      parts: [{ text: systemPrompt }],
+    };
+
+    // Tool declarations (Google direct API uses the same format as Antigravity)
+    const geminiTools = tools.length > 0
+      ? [{ functionDeclarations: tools.map((t) => ({
+          name: t.name,
+          description: t.description,
+          parameters: t.parameters,
+        })) }]
+      : undefined;
+
+    // Thinking config for supported models
+    const isGemini2_5 = model.toLowerCase().includes("gemini-2.5");
+    let thinkingConfig: Record<string, unknown> | undefined;
+    if (isGemini2_5) {
+      thinkingConfig = { thinkingBudget: -1, includeThoughts: true };
+    }
+
+    const requestBody: Record<string, unknown> = {
+      contents,
+      systemInstruction,
+      generationConfig: {
+        maxOutputTokens: 65536,
+        ...(thinkingConfig && { thinkingConfig }),
+      },
+      ...(geminiTools && { tools: geminiTools }),
+    };
+
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${apiKey}`;
+
+    const fetchResponse = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(requestBody),
+      signal,
+    });
+
+    if (!fetchResponse.ok) {
+      const errorText = await fetchResponse.text();
+      throw new Error(`Google Gemini API error (${fetchResponse.status}): ${errorText}`);
+    }
+
+    // Parse the SSE stream (same format as Antigravity but different wrapper)
+    return this.parseGoogleGeminiStream(fetchResponse, model, callbacks, signal);
+  }
+
+  /**
+   * Parse Google Gemini direct API SSE stream.
+   * The response format is slightly different from Antigravity (no outer "response" wrapper).
+   */
+  private async parseGoogleGeminiStream(
+    fetchResponse: Response,
+    modelId: string,
+    callbacks: StreamCallbacks,
+    signal?: AbortSignal
+  ): Promise<LLMResponse> {
+    const response: LLMResponse = {
+      text: "",
+      toolCalls: [],
+      finishReason: "stop",
+      textSignature: undefined,
+    };
+
+    let toolCallCounter = 0;
+    let currentTextSignature: string | undefined = undefined;
+
+    await this.readSSEStream(fetchResponse, signal, (data) => {
+      const parsed = JSON.parse(data);
+      const candidate = parsed.candidates?.[0];
+
+      if (candidate?.finishReason) {
+        if (candidate.finishReason === "STOP") {
+          response.finishReason = response.toolCalls.length > 0 ? "tool_use" : "stop";
+        } else if (candidate.finishReason === "MAX_TOKENS") {
+          response.finishReason = "max_tokens";
+        }
+      }
+
+      if (candidate?.content?.parts) {
+        for (const part of candidate.content.parts) {
+          if (isThinkingPart(part)) continue;
+
+          if (part.text !== undefined) {
+            response.text += part.text;
+            callbacks.onText(part.text);
+            currentTextSignature = retainThoughtSignature(currentTextSignature, part.thoughtSignature);
+          }
+
+          if (part.functionCall) {
+            const toolCallId = part.functionCall.id ||
+              `${part.functionCall.name}_${Date.now()}_${++toolCallCounter}`;
+            const toolCall: AgentToolCall = {
+              id: toolCallId,
+              name: part.functionCall.name || "",
+              args: (part.functionCall.args as Record<string, unknown>) ?? {},
+              thoughtSignature: part.thoughtSignature,
+            };
+            response.toolCalls.push(toolCall);
+            response.finishReason = "tool_use";
+            callbacks.onToolCall(toolCall);
+          }
+        }
+      }
+    });
+
+    response.textSignature = currentTextSignature;
+    return response;
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════
+  //  OPENAI-COMPATIBLE — generic handler for all OpenAI-format providers
+  //  Handles: OpenAI, OpenRouter, Groq, DeepSeek, xAI, Mistral, custom
+  //  Ref: pi-mono/packages/ai/src/providers/openai-completions.ts
+  // ═══════════════════════════════════════════════════════════════════════
+
+  /**
+   * Get provider-specific extra headers.
+   */
+  private getProviderHeaders(provider: string): Record<string, string> {
+    switch (provider) {
+      case "openrouter":
+        return {
+          "HTTP-Referer": "https://github.com/obsidian-claw",
+          "X-Title": "Claw (Obsidian)",
+        };
+      default:
+        return {};
+    }
+  }
+
+  private async streamOpenAICompatibleWithTools(
+    messages: AgentConversationMessage[],
+    tools: ToolDefinition[],
+    systemPrompt: string,
+    model: string,
+    apiKey: string,
+    baseUrl: string,
+    extraHeaders: Record<string, string>,
     callbacks: StreamCallbacks,
     signal?: AbortSignal
   ): Promise<LLMResponse> {
@@ -1095,19 +1269,31 @@ export class LLMService {
       requestBody.tools = openaiTools;
     }
 
-    const fetchResponse = await fetch("https://api.openai.com/v1/chat/completions", {
+    // Determine the API endpoint
+    const endpoint = baseUrl
+      ? `${baseUrl.replace(/\/+$/, "")}/chat/completions`
+      : "https://api.openai.com/v1/chat/completions";
+
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      ...extraHeaders,
+    };
+
+    if (apiKey) {
+      headers.Authorization = `Bearer ${apiKey}`;
+    }
+
+    const fetchResponse = await fetch(endpoint, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
+      headers,
       body: JSON.stringify(requestBody),
       signal,
     });
 
     if (!fetchResponse.ok) {
       const errorText = await fetchResponse.text();
-      throw new Error(`OpenAI API error (${fetchResponse.status}): ${errorText}`);
+      const providerName = this.settings.provider;
+      throw new Error(`${providerName} API error (${fetchResponse.status}): ${errorText}`);
     }
 
     return this.parseOpenAIStream(fetchResponse, callbacks, signal);

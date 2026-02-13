@@ -45,6 +45,8 @@ export interface ClawSettings {
   provider: string;
   modelId: string;
   apiKey: string;
+  /** Custom API base URL (used by openai-compatible, openrouter, groq, etc.) */
+  baseUrl: string;
 
   // Antigravity OAuth credentials (stored persistently)
   antigravityCredentials: AntigravityCredentials | null;
@@ -80,6 +82,7 @@ export const DEFAULT_SETTINGS: ClawSettings = {
   provider: "antigravity",
   modelId: "gemini-2.5-pro",
   apiKey: "",
+  baseUrl: "",
   antigravityCredentials: null,
   systemPrompt: "",
   enableBash: true,
