@@ -151,7 +151,9 @@ export async function expandFileReferences(
   for (const match of matches) {
     const refName = match[1];
 
-    // Try to find the file
+    // Try to find the file — multiple resolution strategies:
+    // 1. Exact path (with or without .md)
+    // 2. Basename match (for root-level short references)
     let filePath = refName;
 
     // If no extension, try adding .md
@@ -159,10 +161,20 @@ export async function expandFileReferences(
       filePath = filePath + ".md";
     }
 
-    // Search for the file by name if exact path doesn't exist
+    // Strategy 1: exact path match
     let file = app.vault.getAbstractFileByPath(filePath);
+
+    // Strategy 2: try Obsidian's built-in link resolution (handles shortest-path matching)
     if (!file) {
-      // Try to find by basename
+      const resolved = app.metadataCache.getFirstLinkpathDest(refName, "");
+      if (resolved) {
+        file = resolved;
+        filePath = resolved.path;
+      }
+    }
+
+    // Strategy 3: fallback to basename search
+    if (!file) {
       const allFiles = app.vault.getMarkdownFiles();
       const found = allFiles.find(
         (f: TFile) =>

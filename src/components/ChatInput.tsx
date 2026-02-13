@@ -170,12 +170,19 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       // Search vault files
       const results = searchVaultFiles(vaultFiles, query, 8);
       for (const file of results) {
+        // Use full path (without .md) for files in subdirectories to avoid ambiguity.
+        // Root-level files (path === "name.md") use just the name.
+        const isRootLevel = !file.path.includes("/");
+        const refName = isRootLevel
+          ? file.name
+          : file.path.replace(/\.md$/, "");
+
         items.push({
           id: `file:${file.path}`,
           type: "file",
           label: file.name,
-          description: file.path !== file.name + ".md" ? file.path : "",
-          insertText: `@[[${file.name}]] `,
+          description: file.path.includes("/") ? file.path : "",
+          insertText: `@[[${refName}]] `,
         });
       }
 
