@@ -636,13 +636,13 @@
   background-color: color-mix(in srgb, var(--text-error) 5%, var(--background-primary));
 }
 
-/* ─── Skill Autocomplete Hints ─────────────────────────────────────────── */
+/* ─── Autocomplete Hints Dropdown ──────────────────────────────────────── */
 
 .pi-agent-input {
   position: relative;
 }
 
-.pi-agent-skill-hints {
+.pi-agent-hints-dropdown {
   position: absolute;
   bottom: 100%;
   left: 0;
@@ -651,37 +651,63 @@
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-m);
   margin: 0 8px 4px 8px;
-  max-height: 200px;
+  max-height: 240px;
   overflow-y: auto;
   z-index: 100;
   box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.15);
 }
 
-.pi-agent-skill-hint {
+.pi-agent-hint-item {
   display: flex;
-  flex-direction: column;
+  align-items: flex-start;
   padding: 6px 10px;
   cursor: pointer;
   border-bottom: 1px solid var(--background-modifier-border);
+  gap: 8px;
 }
 
-.pi-agent-skill-hint:last-child {
+.pi-agent-hint-item:last-child {
   border-bottom: none;
 }
 
-.pi-agent-skill-hint:hover,
-.pi-agent-skill-hint.selected {
+.pi-agent-hint-item:hover,
+.pi-agent-hint-item.selected {
   background-color: var(--background-modifier-hover);
 }
 
-.pi-agent-skill-hint-name {
-  font-family: var(--font-monospace);
-  font-size: calc(var(--font-text-size) - 2px);
-  color: var(--text-accent);
-  font-weight: 500;
+.pi-agent-hint-icon {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-muted);
 }
 
-.pi-agent-skill-hint-desc {
+.pi-agent-hint-icon-active {
+  color: var(--text-accent);
+}
+
+.pi-agent-hint-content {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.pi-agent-hint-label {
+  font-size: calc(var(--font-text-size) - 1px);
+  color: var(--text-normal);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pi-agent-hint-desc {
   font-size: calc(var(--font-text-size) - 3px);
   color: var(--text-muted);
   margin-top: 1px;

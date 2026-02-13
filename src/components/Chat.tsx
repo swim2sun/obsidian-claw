@@ -288,6 +288,7 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
         onStop={handleStopGeneration}
         isLoading={isLoading}
         settings={plugin.settings}
+        app={app}
         skills={skills}
       />
     </div>

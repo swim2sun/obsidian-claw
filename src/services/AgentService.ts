@@ -18,6 +18,7 @@ import { LLMService } from "@/services/LLMService";
 import { showBashConfirmation } from "@/components/BashConfirmModal";
 import type { Skill } from "@/skills/types";
 import { expandSkillCommand, formatSkillsForPrompt } from "@/skills/SkillsLoader";
+import { expandFileReferences, expandActiveNoteReference } from "@/utils/vaultFiles";
 import type {
   AgentConversationMessage,
   AssistantMessage,
@@ -104,7 +105,11 @@ export class AgentService {
     history: AgentConversationMessage[]
   ): Promise<AgentConversationMessage[]> {
     // Expand /skill: commands before sending to LLM
-    const expandedContent = expandSkillCommand(userContent, this.skills);
+    let expandedContent = expandSkillCommand(userContent, this.skills);
+
+    // Expand @[[filename]] and @active file references
+    expandedContent = await expandActiveNoteReference(expandedContent, this.app);
+    expandedContent = await expandFileReferences(expandedContent, this.app);
 
     // Create a copy of the history to avoid mutation
     const conversation: AgentConversationMessage[] = [

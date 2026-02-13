@@ -1,7 +1,14 @@
 import * as React from "react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { App } from "obsidian";
 import type { PiAgentSettings } from "@/types";
 import type { Skill } from "@/skills/types";
+import {
+  getVaultFiles,
+  getActiveNote,
+  searchVaultFiles,
+  type VaultFileInfo,
+} from "@/utils/vaultFiles";
 
 // ─── Icons ────────────────────────────────────────────────────────────────
 
@@ -35,6 +42,35 @@ const StopIcon: React.FC = () => (
   </svg>
 );
 
+const NoteIcon: React.FC = () => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width="12"
+    height="12"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+    <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+  </svg>
+);
+
+// ─── Types ────────────────────────────────────────────────────────────────
+
+/** Unified hint item for the autocomplete dropdown */
+interface HintItem {
+  id: string;
+  type: "skill" | "file" | "active-note";
+  label: string;
+  description: string;
+  /** Data needed for insertion */
+  insertText: string;
+}
+
 // ─── Component ────────────────────────────────────────────────────────────
 
 interface ChatInputProps {
@@ -42,6 +78,7 @@ interface ChatInputProps {
   onStop: () => void;
   isLoading: boolean;
   settings: PiAgentSettings;
+  app: App;
   skills?: Skill[];
 }
 
@@ -50,78 +87,171 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   onStop,
   isLoading,
   settings,
+  app,
   skills = [],
 }) => {
   const [input, setInput] = useState("");
-  const [showSkillHints, setShowSkillHints] = useState(false);
+  const [showHints, setShowHints] = useState(false);
   const [selectedHintIndex, setSelectedHintIndex] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Filter skills that match current input (trigger from "/" onwards)
-  const skillHints = useMemo(() => {
-    if (!input.startsWith("/") || skills.length === 0) return [];
-    // Don't show hints if there's already a space (user is typing args)
-    if (input.includes(" ")) return [];
-    // Match the full command pattern "/skill:name" against typed input
-    const typed = input.toLowerCase();
-    return skills.filter((s) => {
-      const command = `/skill:${s.name}`;
-      return command.toLowerCase().startsWith(typed);
-    });
-  }, [input, skills]);
+  // Cache vault files (refreshed when input changes to @)
+  const [vaultFiles, setVaultFiles] = useState<VaultFileInfo[]>([]);
+  const vaultFilesLoadedRef = useRef(false);
 
-  // Show/hide hints based on input
-  React.useEffect(() => {
-    setShowSkillHints(skillHints.length > 0);
+  // Load vault files lazily when user types @
+  const loadVaultFiles = useCallback(() => {
+    if (!vaultFilesLoadedRef.current) {
+      setVaultFiles(getVaultFiles(app));
+      vaultFilesLoadedRef.current = true;
+    }
+  }, [app]);
+
+  // Detect which autocomplete mode we're in based on the cursor position
+  const autocompleteContext = useMemo(() => {
+    // Find the last trigger character before cursor or end of input
+    // We check for @ trigger anywhere in the text (not just start)
+    // But / skill trigger only at the start
+
+    // Check for / skill trigger (must be at start of input)
+    if (input.startsWith("/") && !input.includes(" ")) {
+      return { mode: "skill" as const, query: input };
+    }
+
+    // Check for @ trigger — find the last @ that isn't inside @[[...]]
+    const lastAtIndex = input.lastIndexOf("@");
+    if (lastAtIndex >= 0) {
+      const afterAt = input.slice(lastAtIndex + 1);
+      // Don't trigger if the @ is part of a completed @[[...]] reference
+      if (afterAt.includes("]]")) return null;
+      // Don't trigger if there's a [ but no matching ]]
+      // Allow: @, @q, @query, @[[partial
+      const query = afterAt.replace(/^\[\[/, ""); // Strip leading [[
+      return { mode: "file" as const, query, atIndex: lastAtIndex };
+    }
+
+    return null;
+  }, [input]);
+
+  // Generate hints based on context
+  const hints: HintItem[] = useMemo(() => {
+    if (!autocompleteContext) return [];
+
+    if (autocompleteContext.mode === "skill") {
+      const typed = autocompleteContext.query.toLowerCase();
+      return skills
+        .filter((s) => `/skill:${s.name}`.toLowerCase().startsWith(typed))
+        .map((s) => ({
+          id: `skill:${s.name}`,
+          type: "skill" as const,
+          label: `/skill:${s.name}`,
+          description: s.description,
+          insertText: `/skill:${s.name} `,
+        }));
+    }
+
+    if (autocompleteContext.mode === "file") {
+      loadVaultFiles();
+      const query = autocompleteContext.query;
+      const items: HintItem[] = [];
+
+      // Add "Active Note" option at the top
+      const activeNote = getActiveNote(app);
+      if (activeNote && (!query || "active".startsWith(query.toLowerCase()) || activeNote.name.toLowerCase().includes(query.toLowerCase()))) {
+        items.push({
+          id: "active-note",
+          type: "active-note",
+          label: `Active: ${activeNote.name}`,
+          description: activeNote.path,
+          insertText: "@active ",
+        });
+      }
+
+      // Search vault files
+      const results = searchVaultFiles(vaultFiles, query, 8);
+      for (const file of results) {
+        items.push({
+          id: `file:${file.path}`,
+          type: "file",
+          label: file.name,
+          description: file.path !== file.name + ".md" ? file.path : "",
+          insertText: `@[[${file.name}]] `,
+        });
+      }
+
+      return items;
+    }
+
+    return [];
+  }, [autocompleteContext, skills, vaultFiles, app, loadVaultFiles]);
+
+  // Show/hide hints
+  useEffect(() => {
+    setShowHints(hints.length > 0);
     setSelectedHintIndex(0);
-  }, [skillHints]);
+  }, [hints]);
+
+  // Invalidate vault files cache periodically
+  useEffect(() => {
+    const interval = setInterval(() => {
+      vaultFilesLoadedRef.current = false;
+    }, 10000); // Refresh every 10s
+    return () => clearInterval(interval);
+  }, []);
 
   const handleSend = useCallback(() => {
     if (input.trim() && !isLoading) {
       onSend(input);
       setInput("");
-      setShowSkillHints(false);
+      setShowHints(false);
       if (textareaRef.current) {
         textareaRef.current.style.height = "auto";
       }
     }
   }, [input, isLoading, onSend]);
 
-  const selectSkillHint = useCallback(
-    (skill: Skill) => {
-      setInput(`/skill:${skill.name} `);
-      setShowSkillHints(false);
+  const selectHint = useCallback(
+    (hint: HintItem) => {
+      if (autocompleteContext?.mode === "skill") {
+        // Replace entire input with the skill command
+        setInput(hint.insertText);
+      } else if (autocompleteContext?.mode === "file") {
+        // Replace from the @ position to end with the file reference
+        const before = input.slice(0, autocompleteContext.atIndex);
+        setInput(before + hint.insertText);
+      }
+      setShowHints(false);
       textareaRef.current?.focus();
     },
-    []
+    [autocompleteContext, input]
   );
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
       // Handle hint navigation
-      if (showSkillHints && skillHints.length > 0) {
+      if (showHints && hints.length > 0) {
         if (e.key === "ArrowDown") {
           e.preventDefault();
           setSelectedHintIndex((prev) =>
-            prev < skillHints.length - 1 ? prev + 1 : 0
+            prev < hints.length - 1 ? prev + 1 : 0
           );
           return;
         }
         if (e.key === "ArrowUp") {
           e.preventDefault();
           setSelectedHintIndex((prev) =>
-            prev > 0 ? prev - 1 : skillHints.length - 1
+            prev > 0 ? prev - 1 : hints.length - 1
           );
           return;
         }
         if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) {
           e.preventDefault();
-          selectSkillHint(skillHints[selectedHintIndex]);
+          selectHint(hints[selectedHintIndex]);
           return;
         }
         if (e.key === "Escape") {
           e.preventDefault();
-          setShowSkillHints(false);
+          setShowHints(false);
           return;
         }
       }
@@ -131,7 +261,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         handleSend();
       }
     },
-    [handleSend, showSkillHints, skillHints, selectedHintIndex, selectSkillHint]
+    [handleSend, showHints, hints, selectedHintIndex, selectHint]
   );
 
   const handleInput = useCallback(
@@ -156,24 +286,31 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
   return (
     <div className="pi-agent-input">
-      {/* Skill autocomplete hints */}
-      {showSkillHints && (
-        <div className="pi-agent-skill-hints">
-          {skillHints.map((skill, index) => (
+      {/* Unified autocomplete hints */}
+      {showHints && (
+        <div className="pi-agent-hints-dropdown">
+          {hints.map((hint, index) => (
             <div
-              key={skill.name}
-              className={`pi-agent-skill-hint ${
+              key={hint.id}
+              className={`pi-agent-hint-item ${
                 index === selectedHintIndex ? "selected" : ""
               }`}
-              onClick={() => selectSkillHint(skill)}
+              onClick={() => selectHint(hint)}
               onMouseEnter={() => setSelectedHintIndex(index)}
             >
-              <span className="pi-agent-skill-hint-name">
-                /skill:{skill.name}
-              </span>
-              <span className="pi-agent-skill-hint-desc">
-                {skill.description}
-              </span>
+              {hint.type === "skill" ? (
+                <span className="pi-agent-hint-icon">⚡</span>
+              ) : hint.type === "active-note" ? (
+                <span className="pi-agent-hint-icon pi-agent-hint-icon-active">★</span>
+              ) : (
+                <span className="pi-agent-hint-icon"><NoteIcon /></span>
+              )}
+              <div className="pi-agent-hint-content">
+                <span className="pi-agent-hint-label">{hint.label}</span>
+                {hint.description && (
+                  <span className="pi-agent-hint-desc">{hint.description}</span>
+                )}
+              </div>
             </div>
           ))}
         </div>
@@ -186,11 +323,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           value={input}
           onChange={handleInput}
           onKeyDown={handleKeyDown}
-          placeholder={
-            skills.length > 0
-              ? "Ask anything... (type /skill: for skills)"
-              : "Ask Pi Agent anything..."
-          }
+          placeholder="Ask anything... (@ to add notes, / for skills)"
           className="pi-agent-textarea"
           rows={1}
           disabled={isLoading}
