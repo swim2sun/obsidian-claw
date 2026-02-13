@@ -3,12 +3,21 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { App } from "obsidian";
 import type { PiAgentSettings } from "@/types";
 import type { Skill } from "@/skills/types";
+import { PROVIDER_MODELS } from "@/constants";
 import {
   getVaultFiles,
   getActiveNote,
   searchVaultFiles,
   type VaultFileInfo,
 } from "@/utils/vaultFiles";
+
+export interface ImageAttachment {
+  id: string;
+  data: string; // base64 encoded
+  mimeType: string;
+  name: string;
+  previewUrl: string; // data URI for <img> preview
+}
 
 // ─── Icons ────────────────────────────────────────────────────────────────
 
@@ -59,6 +68,29 @@ const NoteIcon: React.FC = () => (
   </svg>
 );
 
+const ImageIcon: React.FC = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"
+    fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
+    <circle cx="9" cy="9" r="2" />
+    <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+  </svg>
+);
+
+const ChevronDownIcon: React.FC = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24"
+    fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d="m6 9 6 6 6-6" />
+  </svg>
+);
+
+const CloseSmallIcon: React.FC = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24"
+    fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M18 6 6 18" /><path d="m6 6 12 12" />
+  </svg>
+);
+
 // ─── Types ────────────────────────────────────────────────────────────────
 
 /** Unified hint item for the autocomplete dropdown */
@@ -74,12 +106,13 @@ interface HintItem {
 // ─── Component ────────────────────────────────────────────────────────────
 
 interface ChatInputProps {
-  onSend: (message: string) => void;
+  onSend: (message: string, images?: ImageAttachment[]) => void;
   onStop: () => void;
   isLoading: boolean;
   settings: PiAgentSettings;
   app: App;
   skills?: Skill[];
+  onModelChange?: (modelId: string) => void;
 }
 
 export const ChatInput: React.FC<ChatInputProps> = ({
@@ -89,11 +122,16 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   settings,
   app,
   skills = [],
+  onModelChange,
 }) => {
   const [input, setInput] = useState("");
   const [showHints, setShowHints] = useState(false);
   const [selectedHintIndex, setSelectedHintIndex] = useState(0);
+  const [showModelPicker, setShowModelPicker] = useState(false);
+  const [attachedImages, setAttachedImages] = useState<ImageAttachment[]>([]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const modelPickerRef = useRef<HTMLDivElement>(null);
 
   // Track active note for auto-include indicator
   const [activeNoteName, setActiveNoteName] = useState<string | null>(() => {
@@ -253,6 +291,67 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     return () => clearInterval(interval);
   }, []);
 
+  // ── Model picker ────────────────────────────────────────────────────
+
+  const availableModels = useMemo(() => {
+    return PROVIDER_MODELS[settings.provider] || [];
+  }, [settings.provider]);
+
+  useEffect(() => {
+    if (!showModelPicker) return;
+    const handler = (e: MouseEvent) => {
+      if (modelPickerRef.current && !modelPickerRef.current.contains(e.target as Node)) {
+        setShowModelPicker(false);
+      }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [showModelPicker]);
+
+  // ── Image handling ─────────────────────────────────────────────────
+
+  const addImageFromFile = useCallback((file: File) => {
+    if (!file.type.startsWith("image/")) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = reader.result as string;
+      // Extract base64 data (remove "data:image/png;base64," prefix)
+      const base64 = dataUrl.split(",")[1];
+      const attachment: ImageAttachment = {
+        id: crypto.randomUUID ? crypto.randomUUID() : `img-${Date.now()}-${Math.random()}`,
+        data: base64,
+        mimeType: file.type,
+        name: file.name,
+        previewUrl: dataUrl,
+      };
+      setAttachedImages((prev) => [...prev, attachment]);
+    };
+    reader.readAsDataURL(file);
+  }, []);
+
+  const removeImage = useCallback((id: string) => {
+    setAttachedImages((prev) => prev.filter((img) => img.id !== id));
+  }, []);
+
+  // Handle paste events for images
+  useEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    const handlePaste = (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].type.startsWith("image/")) {
+          e.preventDefault();
+          const file = items[i].getAsFile();
+          if (file) addImageFromFile(file);
+        }
+      }
+    };
+    textarea.addEventListener("paste", handlePaste);
+    return () => textarea.removeEventListener("paste", handlePaste);
+  }, [addImageFromFile]);
+
   // ── Drag and Drop ────────────────────────────────────────────────────
   const [isDragOver, setIsDragOver] = useState(false);
 
@@ -322,6 +421,16 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         }
       }
 
+      // Check for dropped image files
+      if (e.dataTransfer.files) {
+        for (let i = 0; i < e.dataTransfer.files.length; i++) {
+          const file = e.dataTransfer.files[i];
+          if (file.type.startsWith("image/")) {
+            addImageFromFile(file);
+          }
+        }
+      }
+
       if (refs.length > 0) {
         setInput((prev) => {
           const prefix = prev && !prev.endsWith(" ") ? prev + " " : prev;
@@ -330,19 +439,20 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         textareaRef.current?.focus();
       }
     },
-    [app]
+    [app, addImageFromFile]
   );
 
   const handleSend = useCallback(() => {
-    if (input.trim() && !isLoading) {
-      onSend(input);
+    if ((input.trim() || attachedImages.length > 0) && !isLoading) {
+      onSend(input, attachedImages.length > 0 ? attachedImages : undefined);
       setInput("");
+      setAttachedImages([]);
       setShowHints(false);
       if (textareaRef.current) {
         textareaRef.current.style.height = "auto";
       }
     }
-  }, [input, isLoading, onSend]);
+  }, [input, attachedImages, isLoading, onSend]);
 
   const selectHint = useCallback(
     (hint: HintItem) => {
@@ -408,18 +518,25 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     []
   );
 
-  const statusText = (): string => {
-    if (
-      settings.provider === "antigravity" &&
-      settings.antigravityCredentials?.email
-    ) {
-      return `${settings.antigravityCredentials.email} · ${settings.modelId}`;
-    }
-    return "Enter ↵ send · Shift+Enter newline";
-  };
-
   return (
     <div className="pi-agent-input">
+      {/* Hidden file input for image picker */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        multiple
+        style={{ display: "none" }}
+        onChange={(e) => {
+          if (e.target.files) {
+            for (let i = 0; i < e.target.files.length; i++) {
+              addImageFromFile(e.target.files[i]);
+            }
+          }
+          e.target.value = ""; // Reset so same file can be re-selected
+        }}
+      />
+
       {/* Unified autocomplete hints */}
       {showHints && (
         <div className="pi-agent-hints-dropdown">
@@ -460,7 +577,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       >
         {isDragOver && (
           <div className="pi-agent-drop-overlay">
-            Drop to reference note
+            Drop to reference note or image
           </div>
         )}
         {/* Auto-include active note indicator */}
@@ -475,27 +592,94 @@ export const ChatInput: React.FC<ChatInputProps> = ({
               title="Dismiss auto-context for this message"
               aria-label="Dismiss"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M18 6 6 18" /><path d="m6 6 12 12" />
-              </svg>
+              <CloseSmallIcon />
             </button>
           </div>
         )}
+
+        {/* Image thumbnails */}
+        {attachedImages.length > 0 && (
+          <div className="pi-agent-image-thumbnails">
+            {attachedImages.map((img) => (
+              <div key={img.id} className="pi-agent-image-thumb">
+                <img src={img.previewUrl} alt={img.name} />
+                <button
+                  className="pi-agent-image-thumb-remove"
+                  onClick={() => removeImage(img.id)}
+                  title="Remove image"
+                  aria-label="Remove image"
+                >
+                  <CloseSmallIcon />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
         <textarea
           ref={textareaRef}
           value={input}
           onChange={handleInput}
           onKeyDown={handleKeyDown}
-          placeholder="Ask anything... (@ to add notes, / for skills)"
+          placeholder="Ask anything... (@ notes, / skills, paste images)"
           className="pi-agent-textarea"
           rows={1}
           disabled={isLoading}
         />
 
-        {/* Bottom bar: status + send button */}
+        {/* Bottom bar: model selector + actions + send */}
         <div className="pi-agent-input-footer">
-          <span className="pi-agent-input-status">{statusText()}</span>
+          {/* Left side: model selector + image button */}
+          <div className="pi-agent-input-footer-left">
+            {/* Model selector */}
+            {onModelChange && (
+              <div className="pi-agent-footer-model-wrap" ref={modelPickerRef}>
+                <button
+                  className="pi-agent-footer-model-btn"
+                  onClick={() => setShowModelPicker(!showModelPicker)}
+                  title={`${settings.modelId} — Click to switch`}
+                >
+                  <span>{settings.modelId || "Model"}</span>
+                  <ChevronDownIcon />
+                </button>
 
+                {showModelPicker && availableModels.length > 0 && (
+                  <div className="pi-agent-model-picker pi-agent-model-picker-bottom">
+                    {availableModels.map((model) => (
+                      <button
+                        key={model.id}
+                        className={`pi-agent-model-option ${model.id === settings.modelId ? "active" : ""}`}
+                        onClick={() => {
+                          if (onModelChange) onModelChange(model.id);
+                          setShowModelPicker(false);
+                        }}
+                      >
+                        <span className="pi-agent-model-option-name">{model.name}</span>
+                        {model.id === settings.modelId && (
+                          <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24"
+                            fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M20 6 9 17l-5-5" />
+                          </svg>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Image attach button */}
+            <button
+              className="pi-agent-footer-action-btn"
+              onClick={() => fileInputRef.current?.click()}
+              title="Attach image"
+              aria-label="Attach image"
+            >
+              <ImageIcon />
+            </button>
+          </div>
+
+          {/* Right side: send/stop */}
           {isLoading ? (
             <button
               onClick={onStop}
@@ -508,7 +692,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           ) : (
             <button
               onClick={handleSend}
-              disabled={!input.trim()}
+              disabled={!input.trim() && attachedImages.length === 0}
               className="pi-agent-send-btn"
               title="Send message (Enter)"
               aria-label="Send message"

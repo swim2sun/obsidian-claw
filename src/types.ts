@@ -1,3 +1,8 @@
+export interface MessageImage {
+  data: string; // base64 encoded
+  mimeType: string;
+}
+
 export interface ChatMessage {
   id: string;
   sender: "user" | "assistant";
@@ -6,6 +11,7 @@ export interface ChatMessage {
   isStreaming?: boolean;
   toolCalls?: ToolCallInfo[];
   isErrorMessage?: boolean;
+  images?: MessageImage[];
 }
 
 export interface ToolCallInfo {

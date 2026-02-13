@@ -288,12 +288,27 @@ const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
       ) : isError ? (
         <div className="pi-agent-error-message">{message.content}</div>
       ) : (
-        <MessageContent
-          content={message.content}
-          sender={message.sender}
-          app={app}
-          isError={isError}
-        />
+        <>
+          <MessageContent
+            content={message.content}
+            sender={message.sender}
+            app={app}
+            isError={isError}
+          />
+          {/* Display attached images */}
+          {message.images && message.images.length > 0 && (
+            <div className="pi-agent-message-images">
+              {message.images.map((img, idx) => (
+                <img
+                  key={idx}
+                  src={`data:${img.mimeType};base64,${img.data}`}
+                  alt={`Attached image ${idx + 1}`}
+                  className="pi-agent-message-image"
+                />
+              ))}
+            </div>
+          )}
+        </>
       )}
 
       {/* Footer: timestamp + action buttons (hidden during streaming/editing) */}

@@ -155,7 +155,134 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 2px 4px 4px 12px;
+  padding: 2px 4px 4px 6px;
+}
+
+.pi-agent-input-footer-left {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* Model selector button in input footer */
+.pi-agent-footer-model-wrap {
+  position: relative;
+}
+
+.pi-agent-footer-model-btn {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 2px 6px;
+  cursor: pointer;
+  max-width: 160px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.pi-agent-footer-model-btn:hover {
+  background: var(--background-modifier-hover);
+  border-color: var(--background-modifier-border);
+  color: var(--text-normal);
+}
+
+/* Model picker opened from bottom (input area) — opens upward */
+.pi-agent-model-picker-bottom {
+  bottom: 100%;
+  top: auto;
+  margin-bottom: 4px;
+  margin-top: 0;
+}
+
+/* Action button in input footer (image, etc.) */
+.pi-agent-footer-action-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.pi-agent-footer-action-btn:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+/* Image thumbnails in input area */
+.pi-agent-image-thumbnails {
+  display: flex;
+  gap: 6px;
+  padding: 6px 10px 0 10px;
+  flex-wrap: wrap;
+}
+
+.pi-agent-image-thumb {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--background-modifier-border);
+  flex-shrink: 0;
+}
+
+.pi-agent-image-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pi-agent-image-thumb-remove {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.pi-agent-image-thumb:hover .pi-agent-image-thumb-remove {
+  opacity: 1;
+}
+
+/* Images displayed in chat messages */
+.pi-agent-message-images {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.pi-agent-message-image {
+  max-width: 200px;
+  max-height: 200px;
+  border-radius: 6px;
+  border: 1px solid var(--background-modifier-border);
+  object-fit: contain;
 }
 
 .pi-agent-input-status {
@@ -670,28 +797,12 @@
   outline: none;
 }
 
-.pi-agent-model-selector-wrap {
-  position: relative;
-}
-
 .pi-agent-model-label {
   display: flex;
   align-items: center;
   gap: 4px;
   font-size: var(--font-ui-smaller);
   color: var(--text-muted);
-  cursor: pointer;
-  background: none;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  padding: 2px 6px;
-  transition: background 0.15s, border-color 0.15s;
-}
-
-.pi-agent-model-label:hover {
-  background: var(--background-modifier-hover);
-  border-color: var(--background-modifier-border);
-  color: var(--text-normal);
   padding: 2px 6px;
   border-radius: var(--radius-s);
   cursor: default;

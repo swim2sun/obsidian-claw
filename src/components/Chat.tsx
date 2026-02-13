@@ -12,7 +12,7 @@ import type PiAgentPlugin from "@/main";
 import { AI_SENDER, USER_SENDER } from "@/constants";
 import type { ChatMessage, ToolCallInfo } from "@/types";
 import type { Skill } from "@/skills/types";
-import { ChatInput } from "@/components/ChatInput";
+import { ChatInput, type ImageAttachment } from "@/components/ChatInput";
 import { ChatMessages } from "@/components/ChatMessages";
 import { ChatControls } from "@/components/ChatControls";
 import { AgentService, type AgentResult } from "@/services/AgentService";
@@ -173,14 +173,15 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
   // ─── Send Message ───────────────────────────────────────────────────
 
   const handleSendMessage = useCallback(
-    async (content: string) => {
-      if (!content.trim() || isLoading) return;
+    async (content: string, images?: ImageAttachment[]) => {
+      if ((!content.trim() && (!images || images.length === 0)) || isLoading) return;
 
       const userMessage: ChatMessage = {
         id: generateId(),
         sender: USER_SENDER,
         content: content.trim(),
         timestamp: Date.now(),
+        images: images?.map((img) => ({ data: img.data, mimeType: img.mimeType })),
       };
 
       const updatedMessages = [...messages, userMessage];
@@ -206,7 +207,8 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
       try {
         const result = await agent.sendMessage(
           content.trim(),
-          conversationRef.current
+          conversationRef.current,
+          images?.map((img) => ({ data: img.data, mimeType: img.mimeType }))
         );
         conversationRef.current = result.conversation;
         if (result.compactionSummary !== undefined) {
@@ -558,7 +560,6 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
         onLoadSession={handleLoadSession}
         onDeleteSession={handleDeleteSession}
         onRenameSession={handleRenameSession}
-        onModelChange={handleModelChange}
         sessions={sessions}
         currentSessionId={currentSessionId}
         hasMessages={messages.length > 0}
@@ -580,6 +581,7 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
         settings={plugin.settings}
         app={app}
         skills={skills}
+        onModelChange={handleModelChange}
       />
     </div>
   );

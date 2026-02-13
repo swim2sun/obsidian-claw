@@ -68,6 +68,10 @@ interface GeminiPart {
     response: Record<string, unknown>;
     id?: string;
   };
+  inlineData?: {
+    mimeType: string;
+    data: string; // base64
+  };
 }
 
 interface GeminiContent {
@@ -412,9 +416,21 @@ export class LLMService {
 
     for (const msg of normalizedMessages) {
       if (msg.role === "user") {
+        const userParts: GeminiPart[] = [{ text: msg.content }];
+        // Attach images as inlineData parts
+        if (msg.images && msg.images.length > 0) {
+          for (const img of msg.images) {
+            userParts.push({
+              inlineData: {
+                mimeType: img.mimeType,
+                data: img.data,
+              },
+            });
+          }
+        }
         contents.push({
           role: "user",
-          parts: [{ text: msg.content }],
+          parts: userParts,
         });
       } else if (msg.role === "assistant") {
         const parts: GeminiPart[] = [];

@@ -23,6 +23,7 @@ import { expandSkillCommand, formatSkillsForPrompt } from "@/skills/SkillsLoader
 import { expandFileReferences, expandActiveNoteReference } from "@/utils/vaultFiles";
 import type {
   AgentConversationMessage,
+  UserMessage,
   AssistantMessage,
   AgentToolCall,
   AgentEvent,
@@ -135,7 +136,8 @@ export class AgentService {
    */
   async sendMessage(
     userContent: string,
-    history: AgentConversationMessage[]
+    history: AgentConversationMessage[],
+    images?: Array<{ data: string; mimeType: string }>
   ): Promise<AgentResult> {
     // Expand /skill: commands before sending to LLM
     let expandedContent = expandSkillCommand(userContent, this.skills);
@@ -154,9 +156,14 @@ export class AgentService {
     expandedContent = await expandFileReferences(expandedContent, this.app);
 
     // Create a copy of the history to avoid mutation
+    const userMessage: UserMessage = { role: "user", content: expandedContent };
+    if (images && images.length > 0) {
+      userMessage.images = images;
+    }
+
     let conversation: AgentConversationMessage[] = [
       ...history,
-      { role: "user", content: expandedContent },
+      userMessage,
     ];
 
     // Create abort controller

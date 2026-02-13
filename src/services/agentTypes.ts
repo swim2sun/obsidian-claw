@@ -25,10 +25,17 @@ export interface AgentToolCall {
 
 // ─── Conversation Messages ────────────────────────────────────────────────
 
+/** Image data attached to a user message */
+export interface MessageImage {
+  data: string; // base64 encoded
+  mimeType: string;
+}
+
 /** User message */
 export interface UserMessage {
   role: "user";
   content: string;
+  images?: MessageImage[];
 }
 
 /**

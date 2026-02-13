@@ -2,7 +2,6 @@ import * as React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PiAgentSettings } from "@/types";
 import type { SessionSummary } from "@/services/SessionStore";
-import { PROVIDER_MODELS } from "@/constants";
 
 // ─── Icons ────────────────────────────────────────────────────────────────
 
@@ -66,7 +65,6 @@ interface ChatControlsProps {
   onLoadSession: (sessionId: string) => void;
   onDeleteSession: (sessionId: string) => void;
   onRenameSession: (sessionId: string, newTitle: string) => void;
-  onModelChange?: (modelId: string) => void;
   sessions: SessionSummary[];
   currentSessionId?: string;
   hasMessages: boolean;
@@ -79,32 +77,17 @@ export const ChatControls: React.FC<ChatControlsProps> = ({
   onLoadSession,
   onDeleteSession,
   onRenameSession,
-  onModelChange,
   sessions,
   currentSessionId,
   hasMessages,
 }) => {
   const [showHistory, setShowHistory] = useState(false);
-  const [showModelPicker, setShowModelPicker] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const searchInputRef = useRef<HTMLInputElement>(null);
   const editInputRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const modelPickerRef = useRef<HTMLDivElement>(null);
-
-  const isAntigravity = settings.provider === "antigravity";
-  const isConnected = !isAntigravity || !!settings.antigravityCredentials;
-
-  const providerLabel = (): string => {
-    switch (settings.provider) {
-      case "antigravity": return "Antigravity";
-      case "anthropic": return "Anthropic";
-      case "openai": return "OpenAI";
-      default: return settings.provider;
-    }
-  };
 
   // Close history panel when clicking outside
   useEffect(() => {
@@ -117,22 +100,6 @@ export const ChatControls: React.FC<ChatControlsProps> = ({
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
   }, [showHistory]);
-
-  // Close model picker when clicking outside
-  useEffect(() => {
-    if (!showModelPicker) return;
-    const handler = (e: MouseEvent) => {
-      if (modelPickerRef.current && !modelPickerRef.current.contains(e.target as Node)) {
-        setShowModelPicker(false);
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [showModelPicker]);
-
-  const availableModels = useMemo(() => {
-    return PROVIDER_MODELS[settings.provider] || [];
-  }, [settings.provider]);
 
   const handleLoadSession = useCallback(
     (id: string) => {
@@ -203,48 +170,6 @@ export const ChatControls: React.FC<ChatControlsProps> = ({
 
   return (
     <div className="pi-agent-controls" ref={panelRef}>
-      {/* Left: Model selector */}
-      <div className="pi-agent-model-selector-wrap" ref={modelPickerRef}>
-        <button
-          className="pi-agent-model-label"
-          title={`${providerLabel()} / ${settings.modelId} — Click to switch`}
-          onClick={() => onModelChange && setShowModelPicker(!showModelPicker)}
-        >
-          <span className={`provider-dot ${isConnected ? "connected" : "disconnected"}`} />
-          <span>{settings.modelId || "No model"}</span>
-          {onModelChange && (
-            <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24"
-              fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
-              style={{ marginLeft: 2, opacity: 0.5 }}>
-              <path d="m6 9 6 6 6-6" />
-            </svg>
-          )}
-        </button>
-
-        {showModelPicker && availableModels.length > 0 && (
-          <div className="pi-agent-model-picker">
-            {availableModels.map((model) => (
-              <button
-                key={model.id}
-                className={`pi-agent-model-option ${model.id === settings.modelId ? "active" : ""}`}
-                onClick={() => {
-                  if (onModelChange) onModelChange(model.id);
-                  setShowModelPicker(false);
-                }}
-              >
-                <span className="pi-agent-model-option-name">{model.name}</span>
-                {model.id === settings.modelId && (
-                  <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24"
-                    fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M20 6 9 17l-5-5" />
-                  </svg>
-                )}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
       {/* Right: action buttons */}
       <div className="tw-flex tw-items-center tw-gap-1">
         {/* Export */}
