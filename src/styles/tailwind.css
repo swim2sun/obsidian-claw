@@ -38,7 +38,6 @@
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-m);
   background-color: var(--background-primary);
-  overflow: hidden;
   transition: border-color 0.15s ease, border-style 0.15s ease;
 }
 
@@ -205,17 +204,25 @@
 
 /* Action button in input footer (image, etc.) */
 .pi-agent-footer-action-btn {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 26px;
   height: 26px;
+  min-width: 26px;
+  min-height: 26px;
   border: none;
   border-radius: 4px;
   background: none;
   color: var(--text-muted);
   cursor: pointer;
+  padding: 0;
   transition: background 0.15s, color 0.15s;
+}
+
+.pi-agent-footer-action-btn svg {
+  display: block;
+  flex-shrink: 0;
 }
 
 .pi-agent-footer-action-btn:hover {
@@ -836,11 +843,12 @@
   margin-top: 4px;
   min-width: 200px;
   max-width: 320px;
+  max-height: 300px;
+  overflow-y: auto;
   background: var(--background-primary);
   border: 1px solid var(--background-modifier-border);
   border-radius: 6px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
-  overflow: hidden;
   padding: 4px 0;
 }
 
