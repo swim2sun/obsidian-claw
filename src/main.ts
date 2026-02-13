@@ -116,6 +116,14 @@ export default class PiAgentPlugin extends Plugin {
       },
     });
 
+    this.addCommand({
+      id: "install-skill",
+      name: "Install Skill from GitHub",
+      callback: () => {
+        new InstallSkillModal(this.app, this).open();
+      },
+    });
+
     // Register settings tab
     this.addSettingTab(new PiAgentSettingTab(this.app, this));
 
@@ -386,5 +394,359 @@ class CreateSkillModal extends Modal {
 
   onClose(): void {
     this.contentEl.empty();
+  }
+}
+
+// ─── Install Skill Modal ─────────────────────────────────────────────────
+
+/**
+ * Supported URL formats:
+ * - https://github.com/user/repo                         → clone whole repo, discover all skills
+ * - https://github.com/user/repo/tree/branch/path/skill  → download specific skill dir
+ * - Raw URL to SKILL.md                                   → download single file
+ */
+class InstallSkillModal extends Modal {
+  private plugin: PiAgentPlugin;
+  private url = "";
+  private statusEl: HTMLElement | null = null;
+
+  constructor(app: import("obsidian").App, plugin: PiAgentPlugin) {
+    super(app);
+    this.plugin = plugin;
+  }
+
+  onOpen(): void {
+    const { contentEl } = this;
+    contentEl.empty();
+
+    contentEl.createEl("h2", { text: "Install Skill from GitHub" });
+
+    const descEl = contentEl.createEl("div", { cls: "setting-item-description" });
+    descEl.style.marginBottom = "12px";
+    descEl.innerHTML = `
+      <p>Paste a GitHub URL to install community skills. Supported formats:</p>
+      <ul style="margin: 4px 0; padding-left: 20px; font-size: var(--font-smallest);">
+        <li><code>https://github.com/user/repo</code> — clone repo, install all skills found</li>
+        <li><code>https://github.com/user/repo/tree/main/skills/my-skill</code> — install specific skill</li>
+      </ul>
+      <p style="margin-top: 8px; color: var(--text-muted);">
+        Skills from <a href="https://github.com/anthropics/anthropic-cookbook/tree/main/misc/prompt_caching" target="_blank">Anthropic</a>,
+        <a href="https://github.com/anthropics/claude-code/tree/main/.claude/skills" target="_blank">Claude Code</a>,
+        and other Agent Skills repos are compatible.
+      </p>`;
+
+    new Setting(contentEl)
+      .setName("GitHub URL")
+      .addText((text) =>
+        text
+          .setPlaceholder("https://github.com/user/repo")
+          .onChange((value) => {
+            this.url = value.trim();
+          })
+      );
+
+    new Setting(contentEl)
+      .addButton((btn) =>
+        btn
+          .setButtonText("Install")
+          .setCta()
+          .onClick(() => this.handleInstall())
+      )
+      .addButton((btn) =>
+        btn.setButtonText("Cancel").onClick(() => this.close())
+      );
+
+    this.statusEl = contentEl.createEl("div", { cls: "pi-install-status" });
+    this.statusEl.style.marginTop = "8px";
+    this.statusEl.style.fontSize = "var(--font-smallest)";
+    this.statusEl.style.color = "var(--text-muted)";
+  }
+
+  private setStatus(text: string, isError = false): void {
+    if (this.statusEl) {
+      this.statusEl.textContent = text;
+      this.statusEl.style.color = isError ? "var(--text-error)" : "var(--text-muted)";
+    }
+  }
+
+  private async handleInstall(): Promise<void> {
+    if (!this.url) {
+      new Notice("Please enter a GitHub URL.");
+      return;
+    }
+
+    const vaultPath = (this.app.vault.adapter as any).basePath || "";
+    if (!vaultPath) {
+      new Notice("Cannot determine vault path.");
+      return;
+    }
+
+    const parsed = parseGitHubUrl(this.url);
+    if (!parsed) {
+      this.setStatus("Invalid GitHub URL. Expected: https://github.com/user/repo[/tree/branch/path]", true);
+      return;
+    }
+
+    const fs = require("node:fs") as typeof import("node:fs");
+    const pathMod = require("node:path") as typeof import("node:path");
+    const skillsDir = pathMod.join(vaultPath, SKILLS_DIR);
+
+    try {
+      if (parsed.subPath) {
+        // Download a specific skill directory
+        this.setStatus(`Downloading skill from ${parsed.owner}/${parsed.repo}/${parsed.subPath}...`);
+        await this.downloadSkillDir(parsed, skillsDir, fs, pathMod);
+      } else {
+        // Clone the whole repo and discover skills
+        this.setStatus(`Cloning ${parsed.owner}/${parsed.repo}...`);
+        await this.cloneAndInstall(parsed, skillsDir, fs, pathMod);
+      }
+
+      this.plugin.reloadSkills();
+      new Notice(`Skills installed! ${this.plugin.skills.length} skill(s) loaded.`);
+      this.close();
+    } catch (error: any) {
+      console.error("[Pi Agent] Skill install failed:", error);
+      this.setStatus(`Install failed: ${error.message}`, true);
+    }
+  }
+
+  /**
+   * Download a specific skill directory from GitHub using the API.
+   */
+  private async downloadSkillDir(
+    parsed: ParsedGitHubUrl,
+    skillsDir: string,
+    fs: typeof import("node:fs"),
+    pathMod: typeof import("node:path")
+  ): Promise<void> {
+    const subPath = parsed.subPath!;
+    const skillName = subPath.split("/").pop() || "unknown-skill";
+    const targetDir = pathMod.join(skillsDir, skillName);
+
+    // Use GitHub API to list directory contents
+    const branch = parsed.branch || "main";
+    const apiUrl = `https://api.github.com/repos/${parsed.owner}/${parsed.repo}/contents/${subPath}?ref=${branch}`;
+
+    const response = await fetch(apiUrl, {
+      headers: { Accept: "application/vnd.github.v3+json" },
+    });
+
+    if (!response.ok) {
+      // Maybe it's a single file, not a directory
+      if (response.status === 404) {
+        throw new Error(`Path not found: ${subPath}`);
+      }
+      throw new Error(`GitHub API error: ${response.status} ${response.statusText}`);
+    }
+
+    const data = await response.json();
+
+    if (Array.isArray(data)) {
+      // It's a directory
+      fs.mkdirSync(targetDir, { recursive: true });
+      for (const item of data) {
+        if (item.type === "file" && item.download_url) {
+          this.setStatus(`Downloading ${item.name}...`);
+          const fileResp = await fetch(item.download_url);
+          const content = await fileResp.text();
+          fs.writeFileSync(pathMod.join(targetDir, item.name), content, "utf-8");
+        }
+      }
+    } else if (data.type === "file" && data.download_url) {
+      // Single file — wrap it in a skill directory
+      fs.mkdirSync(targetDir, { recursive: true });
+      const fileResp = await fetch(data.download_url);
+      const content = await fileResp.text();
+      const fileName = data.name || "SKILL.md";
+      fs.writeFileSync(pathMod.join(targetDir, fileName), content, "utf-8");
+    }
+
+    this.setStatus(`Installed skill: ${skillName}`);
+  }
+
+  /**
+   * Clone a repo to a temp directory, find skills, and copy them.
+   */
+  private async cloneAndInstall(
+    parsed: ParsedGitHubUrl,
+    skillsDir: string,
+    fs: typeof import("node:fs"),
+    pathMod: typeof import("node:path")
+  ): Promise<void> {
+    const { execSync } = require("node:child_process") as typeof import("node:child_process");
+    const os = require("node:os") as typeof import("node:os");
+
+    const tmpDir = pathMod.join(os.tmpdir(), `pi-skill-install-${Date.now()}`);
+    const repoUrl = `https://github.com/${parsed.owner}/${parsed.repo}.git`;
+    const branch = parsed.branch || "main";
+
+    try {
+      // Shallow clone (--depth 1 for speed)
+      this.setStatus(`Cloning ${parsed.owner}/${parsed.repo} (shallow)...`);
+      execSync(`git clone --depth 1 --branch "${branch}" "${repoUrl}" "${tmpDir}"`, {
+        timeout: 30000,
+        stdio: "pipe",
+      });
+
+      // Find all SKILL.md files and root .md files in skills-like directories
+      this.setStatus("Discovering skills...");
+      const found = this.discoverSkillsInDir(tmpDir, fs, pathMod);
+
+      if (found.length === 0) {
+        // No SKILL.md found — check if the repo root itself is a skill
+        const rootMds = fs.readdirSync(tmpDir).filter(
+          (f) => f.endsWith(".md") && !f.startsWith(".") && f !== "README.md" && f !== "LICENSE.md"
+        );
+        if (rootMds.length === 0) {
+          throw new Error("No skills found in repository. Expected SKILL.md files or .md files with frontmatter.");
+        }
+        // Copy root .md files as individual skills
+        for (const md of rootMds) {
+          const src = pathMod.join(tmpDir, md);
+          const name = md.replace(/\.md$/, "").toLowerCase().replace(/[^a-z0-9]/g, "-");
+          const destDir = pathMod.join(skillsDir, name);
+          fs.mkdirSync(destDir, { recursive: true });
+          fs.copyFileSync(src, pathMod.join(destDir, "SKILL.md"));
+        }
+        this.setStatus(`Installed ${rootMds.length} skill(s) from root .md files`);
+      } else {
+        // Copy discovered skill directories
+        let count = 0;
+        for (const skillDir of found) {
+          const skillName = pathMod.basename(skillDir);
+          const destDir = pathMod.join(skillsDir, skillName);
+
+          // Don't overwrite existing skills
+          if (fs.existsSync(destDir)) {
+            this.setStatus(`Skipping "${skillName}" (already exists)`);
+            continue;
+          }
+
+          this.copyDirRecursive(skillDir, destDir, fs, pathMod);
+          count++;
+        }
+        this.setStatus(`Installed ${count} skill(s)`);
+      }
+    } finally {
+      // Clean up temp dir
+      try {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      } catch {
+        // Ignore cleanup errors
+      }
+    }
+  }
+
+  /**
+   * Discover skill directories (containing SKILL.md) in a directory tree.
+   */
+  private discoverSkillsInDir(
+    dir: string,
+    fs: typeof import("node:fs"),
+    pathMod: typeof import("node:path")
+  ): string[] {
+    const results: string[] = [];
+
+    const walk = (currentDir: string) => {
+      try {
+        const entries = fs.readdirSync(currentDir, { withFileTypes: true });
+        for (const entry of entries) {
+          if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
+          const fullPath = pathMod.join(currentDir, entry.name);
+          if (entry.isDirectory()) {
+            // Check if this directory has a SKILL.md
+            if (fs.existsSync(pathMod.join(fullPath, "SKILL.md"))) {
+              results.push(fullPath);
+            } else {
+              walk(fullPath);
+            }
+          }
+        }
+      } catch {
+        // Skip unreadable dirs
+      }
+    };
+
+    walk(dir);
+    return results;
+  }
+
+  /**
+   * Recursively copy a directory.
+   */
+  private copyDirRecursive(
+    src: string,
+    dest: string,
+    fs: typeof import("node:fs"),
+    pathMod: typeof import("node:path")
+  ): void {
+    fs.mkdirSync(dest, { recursive: true });
+    const entries = fs.readdirSync(src, { withFileTypes: true });
+    for (const entry of entries) {
+      const srcPath = pathMod.join(src, entry.name);
+      const destPath = pathMod.join(dest, entry.name);
+      if (entry.isDirectory()) {
+        this.copyDirRecursive(srcPath, destPath, fs, pathMod);
+      } else {
+        fs.copyFileSync(srcPath, destPath);
+      }
+    }
+  }
+
+  onClose(): void {
+    this.contentEl.empty();
+  }
+}
+
+// ─── URL Parsing Helper ──────────────────────────────────────────────────
+
+interface ParsedGitHubUrl {
+  owner: string;
+  repo: string;
+  branch?: string;
+  subPath?: string;
+}
+
+/**
+ * Parse a GitHub URL into its components.
+ *
+ * Supports:
+ * - https://github.com/owner/repo
+ * - https://github.com/owner/repo/tree/branch
+ * - https://github.com/owner/repo/tree/branch/path/to/skill
+ */
+function parseGitHubUrl(url: string): ParsedGitHubUrl | null {
+  try {
+    const u = new URL(url);
+    if (u.hostname !== "github.com") return null;
+
+    const parts = u.pathname.split("/").filter(Boolean);
+    if (parts.length < 2) return null;
+
+    const owner = parts[0];
+    const repo = parts[1].replace(/\.git$/, "");
+
+    if (parts.length === 2) {
+      return { owner, repo };
+    }
+
+    // /tree/branch/...
+    if (parts[2] === "tree" && parts.length >= 4) {
+      const branch = parts[3];
+      const subPath = parts.length > 4 ? parts.slice(4).join("/") : undefined;
+      return { owner, repo, branch, subPath };
+    }
+
+    // /blob/branch/... (for direct file links)
+    if (parts[2] === "blob" && parts.length >= 4) {
+      const branch = parts[3];
+      const subPath = parts.length > 4 ? parts.slice(4).join("/") : undefined;
+      return { owner, repo, branch, subPath };
+    }
+
+    return { owner, repo };
+  } catch {
+    return null;
   }
 }
