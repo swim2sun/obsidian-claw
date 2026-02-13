@@ -29,20 +29,21 @@
 /* ─── Input Area ───────────────────────────────────────────────────────── */
 
 .pi-agent-input {
-  padding: 8px;
-  padding-bottom: 6px;
+  padding: 10px 12px 8px;
 }
 
 .pi-agent-input-container {
   position: relative;
   border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-m);
+  border-radius: 12px;
   background-color: var(--background-primary);
   transition: border-color 0.15s ease, border-style 0.15s ease;
 }
 
 .pi-agent-input-container:focus-within {
-  border-color: var(--interactive-accent);
+  border-color: var(--background-modifier-border);
+  box-shadow: none;
+  outline: none;
 }
 
 .pi-agent-input-container.drag-over {
@@ -68,16 +69,16 @@
 .pi-agent-auto-context-tag {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  margin: 8px 10px 2px;
-  padding: 2px 6px 2px 8px;
+  gap: 5px;
+  margin: 10px 12px 2px;
+  padding: 3px 8px 3px 10px;
   border-radius: 10px;
   background-color: color-mix(in srgb, var(--interactive-accent) 10%, var(--background-primary));
   border: 1px solid color-mix(in srgb, var(--interactive-accent) 25%, transparent);
   font-size: var(--font-smallest);
   color: var(--text-muted);
   line-height: 1.4;
-  max-width: calc(100% - 20px);
+  max-width: calc(100% - 24px);
 }
 
 .pi-agent-auto-context-tag svg {
@@ -135,15 +136,31 @@
   color: var(--text-normal);
   font-size: var(--font-ui-small);
   font-family: var(--font-text);
-  padding: 8px 12px 4px;
-  min-height: 38px;
+  padding: 12px 14px 6px;
+  min-height: 44px;
   max-height: 200px;
-  line-height: 1.5;
+  line-height: 1.6;
+}
+
+.pi-agent-textarea:hover,
+.pi-agent-textarea:focus,
+.pi-agent-textarea:focus-within,
+.pi-agent-textarea:active {
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background-color: transparent !important;
+}
+
+.pi-agent-input-container:hover {
+  background-color: var(--background-primary) !important;
+  border-color: var(--background-modifier-border);
+  box-shadow: none;
 }
 
 /* Reduce top padding when auto-context tag is shown above */
 .pi-agent-auto-context-tag + .pi-agent-textarea {
-  padding-top: 4px;
+  padding-top: 6px;
 }
 
 .pi-agent-textarea::placeholder {
@@ -154,14 +171,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 2px 4px 3px 4px;
-  min-height: 28px;
+  padding: 4px 8px 6px;
+  min-height: 32px;
 }
 
 .pi-agent-input-footer-left {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
   overflow: hidden;
 }
@@ -174,30 +191,43 @@
 .pi-agent-footer-model-btn {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  font-size: 11px;
-  color: var(--text-faint);
-  opacity: 0.7;
-  background: none;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #838383 !important;
+  background-color: #262626 !important;
   border: none;
-  border-radius: 3px;
-  padding: 1px 2px;
+  border-radius: 999px;
+  padding: 3px 10px;
   cursor: pointer;
-  max-width: 140px;
+  max-width: 220px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  transition: opacity 0.15s, color 0.15s;
-  line-height: 1.2;
+  transition: background-color 0.15s, color 0.15s;
+  line-height: 1.4;
+  height: 28px;
 }
 
 .pi-agent-footer-model-btn:hover {
-  opacity: 1;
-  color: var(--text-muted);
+  background-color: color-mix(in srgb, var(--text-muted) 22%, var(--background-secondary));
+  color: #a0a0a0;
 }
 
-.pi-agent-footer-model-btn svg {
-  opacity: 0.5;
+.pi-agent-footer-model-btn .pi-agent-model-icon {
+  flex-shrink: 0;
+  opacity: 0.8;
+}
+
+.pi-agent-footer-model-btn .pi-agent-model-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pi-agent-footer-model-btn svg:last-child {
+  opacity: 0.6;
+  flex-shrink: 0;
+  margin-left: -1px;
 }
 
 /* Model picker as overlay above input container */
@@ -217,22 +247,31 @@
   padding: 4px 0;
 }
 
-/* Action button in input footer (image, etc.) */
+/* Action button in input footer (image, etc.) — plain icon style like Cursor */
 .pi-agent-footer-action-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
-  min-width: 26px;
-  min-height: 26px;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
   border: none;
-  border-radius: 4px;
+  border-radius: 50%;
   background: none;
-  color: var(--text-muted);
+  color: #838383 !important;
   cursor: pointer;
   padding: 0;
-  transition: background 0.15s, color 0.15s;
+  transition: color 0.15s;
+  background-color: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+  border: none !important;
+  border-radius: 50% !important;
+  padding: 0 !important;
+  transition: color 0.15s !important;
+  background-color: none !important;
+  box-shadow: none !important;
 }
 
 .pi-agent-footer-action-btn svg {
@@ -241,15 +280,15 @@
 }
 
 .pi-agent-footer-action-btn:hover {
-  background: var(--background-modifier-hover);
+  background: none;
   color: var(--text-normal);
 }
 
 /* Image thumbnails in input area */
 .pi-agent-image-thumbnails {
   display: flex;
-  gap: 6px;
-  padding: 6px 10px 0 10px;
+  gap: 8px;
+  padding: 8px 12px 0 12px;
   flex-wrap: wrap;
 }
 
@@ -334,7 +373,7 @@
 .pi-agent-input-footer-right {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex-shrink: 0;
 }
 
@@ -400,9 +439,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-s);
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
   background-color: var(--interactive-accent);
   color: var(--text-on-accent);
   border: none;

@@ -69,8 +69,8 @@ const NoteIcon: React.FC = () => (
 );
 
 const ImageIcon: React.FC = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"
-    fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"
+    fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
     <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
     <circle cx="9" cy="9" r="2" />
     <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
@@ -685,7 +685,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         <div className="pi-agent-input-footer">
           {/* Left side: model selector + image button + context */}
           <div className="pi-agent-input-footer-left">
-            {/* Model selector — subtle text style */}
+            {/* Model selector — pill button style */}
             {onModelChange && (
               <div className="pi-agent-footer-model-wrap" ref={modelPickerRef}>
                 <button
@@ -693,21 +693,11 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   onClick={() => setShowModelPicker(!showModelPicker)}
                   title={`${settings.modelId} — Click to switch`}
                 >
-                  <span>{getShortModelName(settings.modelId)}</span>
+                  <span className="pi-agent-model-name">{getShortModelName(settings.modelId)}</span>
                   <ChevronDownIcon />
                 </button>
               </div>
             )}
-
-            {/* Image attach button */}
-            <button
-              className="pi-agent-footer-action-btn"
-              onClick={() => fileInputRef.current?.click()}
-              title="Attach image (or paste Ctrl+V)"
-              aria-label="Attach image"
-            >
-              <ImageIcon />
-            </button>
 
             {/* Context percentage indicator */}
             {contextPercent > 0 && (
@@ -728,11 +718,17 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             )}
           </div>
 
-          {/* Right side: hint + send/stop */}
+          {/* Right side: image + send/stop */}
           <div className="pi-agent-input-footer-right">
-            <span className="pi-agent-input-hint-text">
-              Enter ↵
-            </span>
+            {/* Image attach button */}
+            <button
+              className="pi-agent-footer-action-btn"
+              onClick={() => fileInputRef.current?.click()}
+              title="Attach image (or paste Ctrl+V)"
+              aria-label="Attach image"
+            >
+              <ImageIcon />
+            </button>
             {isLoading ? (
               <button
                 onClick={onStop}

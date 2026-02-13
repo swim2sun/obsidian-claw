@@ -1,0 +1,10 @@
+# Build output
+main.js
+styles.css
+*.js.map
+
+# Dependencies
+node_modules/
+
+# Lock file
+pnpm-lock.yaml
