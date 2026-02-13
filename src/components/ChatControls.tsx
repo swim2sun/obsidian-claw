@@ -168,8 +168,20 @@ export const ChatControls: React.FC<ChatControlsProps> = ({
     return date.toLocaleDateString([], { month: "short", day: "numeric" });
   };
 
+  // Current session title
+  const currentTitle = useMemo(() => {
+    if (!currentSessionId) return "New Chat";
+    const session = sessions.find((s) => s.id === currentSessionId);
+    return session?.title || "New Chat";
+  }, [currentSessionId, sessions]);
+
   return (
     <div className="pi-agent-controls" ref={panelRef}>
+      {/* Left: current session title */}
+      <div className="pi-agent-controls-title" title={currentTitle}>
+        {currentTitle}
+      </div>
+
       {/* Right: action buttons */}
       <div className="tw-flex tw-items-center tw-gap-1">
         {/* Export */}

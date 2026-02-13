@@ -771,6 +771,18 @@
   position: relative;
 }
 
+.pi-agent-controls-title {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--font-ui-small);
+  font-weight: 500;
+  color: var(--text-normal);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 4px;
+}
+
 .pi-agent-action-btn.active {
   color: var(--text-accent);
   background-color: var(--background-modifier-hover);
