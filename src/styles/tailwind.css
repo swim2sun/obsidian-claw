@@ -670,12 +670,28 @@
   outline: none;
 }
 
+.pi-agent-model-selector-wrap {
+  position: relative;
+}
+
 .pi-agent-model-label {
   display: flex;
   align-items: center;
   gap: 4px;
   font-size: var(--font-ui-smaller);
   color: var(--text-muted);
+  cursor: pointer;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 2px 6px;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.pi-agent-model-label:hover {
+  background: var(--background-modifier-hover);
+  border-color: var(--background-modifier-border);
+  color: var(--text-normal);
   padding: 2px 6px;
   border-radius: var(--radius-s);
   cursor: default;
@@ -698,6 +714,53 @@
 
 .pi-agent-model-label .provider-dot.disconnected {
   background-color: var(--text-error);
+}
+
+/* Model picker dropdown */
+.pi-agent-model-picker {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 100;
+  margin-top: 4px;
+  min-width: 200px;
+  max-width: 320px;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+  overflow: hidden;
+  padding: 4px 0;
+}
+
+.pi-agent-model-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 6px 12px;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-normal);
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.1s;
+}
+
+.pi-agent-model-option:hover {
+  background: var(--background-modifier-hover);
+}
+
+.pi-agent-model-option.active {
+  color: var(--interactive-accent);
+  font-weight: 500;
+}
+
+.pi-agent-model-option-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ─── Loading / Streaming ──────────────────────────────────────────────── */
@@ -1089,8 +1152,22 @@
 
 /* ─── Responsive / Mobile ──────────────────────────────────────────────── */
 
+/* Hide drawer header when keyboard is open on mobile */
+body.is-mobile .workspace-drawer.pi-agent-keyboard-open .workspace-drawer-header,
+body.is-mobile .workspace-drawer.pi-agent-keyboard-open .workspace-drawer-tab-options {
+  display: none !important;
+}
+
 @media screen and (max-width: 768px) {
   .pi-agent-input textarea {
     font-size: 16px; /* Prevent iOS zoom on focus */
+  }
+
+  .pi-agent-message {
+    padding: 8px 10px;
+  }
+
+  .pi-agent-controls {
+    padding: 6px 8px;
   }
 }

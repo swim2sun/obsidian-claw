@@ -6,7 +6,7 @@ import type { App } from "obsidian";
 import { Platform } from "obsidian";
 import type { ToolDefinition } from "./types";
 import { createReadTool } from "./readTool";
-import { createWriteTool } from "./writeTool";
+import { createWriteTool, type WriteToolOptions } from "./writeTool";
 import { createEditTool, type EditToolOptions } from "./editTool";
 import { createBashTool, type BashToolOptions } from "./bashTool";
 import { createVaultSearchTool } from "./vaultSearchTool";
@@ -28,13 +28,19 @@ export interface CreateToolsOptions {
     oldText: string;
     newText: string;
   }) => Promise<boolean>;
+  /** Hook called to request user confirmation for file writes */
+  requestWriteConfirmation?: (info: {
+    filePath: string;
+    content: string;
+    isOverwrite: boolean;
+  }) => Promise<boolean>;
 }
 
 /**
  * Create all enabled tools based on settings and platform.
  */
 export function createTools(options: CreateToolsOptions): ToolDefinition[] {
-  const { cwd, settings, app, requestBashConfirmation, requestEditConfirmation } = options;
+  const { cwd, settings, app, requestBashConfirmation, requestEditConfirmation, requestWriteConfirmation } = options;
   const tools: ToolDefinition[] = [];
 
   const enabled = new Set(settings.enabledTools);
@@ -44,9 +50,13 @@ export function createTools(options: CreateToolsOptions): ToolDefinition[] {
     tools.push(createReadTool(cwd));
   }
 
-  // Write tool — desktop only
+  // Write tool — desktop only, with optional confirmation
   if (enabled.has("write") && !Platform.isMobile) {
-    tools.push(createWriteTool(cwd));
+    const writeOptions: WriteToolOptions = {
+      autoAccept: settings.autoAcceptEdits,
+      requestConfirmation: requestWriteConfirmation,
+    };
+    tools.push(createWriteTool(cwd, writeOptions));
   }
 
   // Edit tool — desktop only, with optional confirmation

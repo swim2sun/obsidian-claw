@@ -345,6 +345,18 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
     [sessionStore, refreshSessions]
   );
 
+  // ─── Quick Model Switch ────────────────────────────────────────────
+
+  const handleModelChange = useCallback(
+    async (modelId: string) => {
+      plugin.settings.modelId = modelId;
+      await plugin.saveSettings();
+      // Force re-render by triggering a state update
+      setMessages((prev) => [...prev]);
+    },
+    [plugin]
+  );
+
   // ─── Export Chat ──────────────────────────────────────────────────────
 
   const handleExportChat = useCallback(async () => {
@@ -546,6 +558,7 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
         onLoadSession={handleLoadSession}
         onDeleteSession={handleDeleteSession}
         onRenameSession={handleRenameSession}
+        onModelChange={handleModelChange}
         sessions={sessions}
         currentSessionId={currentSessionId}
         hasMessages={messages.length > 0}

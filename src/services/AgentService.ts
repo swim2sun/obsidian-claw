@@ -17,6 +17,7 @@ import { createTools, type CreateToolsOptions } from "@/tools/index";
 import { LLMService } from "@/services/LLMService";
 import { showBashConfirmation } from "@/components/BashConfirmModal";
 import { showEditConfirmation, type EditConfirmInfo } from "@/components/EditConfirmModal";
+import { showWriteConfirmation, type WriteConfirmInfo } from "@/components/WriteConfirmModal";
 import type { Skill } from "@/skills/types";
 import { expandSkillCommand, formatSkillsForPrompt } from "@/skills/SkillsLoader";
 import { expandFileReferences, expandActiveNoteReference } from "@/utils/vaultFiles";
@@ -81,6 +82,7 @@ export class AgentService {
       app: this.app,
       requestBashConfirmation: (command: string) => this.requestBashConfirmation(command),
       requestEditConfirmation: (info) => this.requestEditConfirmation(info),
+      requestWriteConfirmation: (info) => this.requestWriteConfirmation(info),
     };
     this.tools = createTools(options);
   }
@@ -104,6 +106,13 @@ export class AgentService {
    */
   private requestEditConfirmation(info: EditConfirmInfo): Promise<boolean> {
     return showEditConfirmation(this.app, info);
+  }
+
+  /**
+   * Request user confirmation for a file write via Obsidian modal.
+   */
+  private requestWriteConfirmation(info: WriteConfirmInfo): Promise<boolean> {
+    return showWriteConfirmation(this.app, info);
   }
 
   /**

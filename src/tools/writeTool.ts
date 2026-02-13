@@ -8,7 +8,18 @@
 import type { ToolDefinition, ToolResult } from "./types";
 import { validatePath } from "@/utils/pathSandbox";
 
-export function createWriteTool(cwd: string): ToolDefinition {
+export interface WriteToolOptions {
+  /** If true, skip confirmation and write immediately */
+  autoAccept?: boolean;
+  /** Callback to request user confirmation before writing */
+  requestConfirmation?: (info: {
+    filePath: string;
+    content: string;
+    isOverwrite: boolean;
+  }) => Promise<boolean>;
+}
+
+export function createWriteTool(cwd: string, options?: WriteToolOptions): ToolDefinition {
   const fs = require("node:fs") as typeof import("node:fs");
   const path = require("node:path") as typeof import("node:path");
 
@@ -43,6 +54,36 @@ export function createWriteTool(cwd: string): ToolDefinition {
       }
 
       try {
+        if (signal?.aborted) throw new Error("Operation aborted");
+
+        // Check if file already exists (for confirmation message)
+        let isOverwrite = false;
+        try {
+          await fs.promises.access(absolutePath, fs.constants.F_OK);
+          isOverwrite = true;
+        } catch {
+          // File doesn't exist — creating new
+        }
+
+        // ── Confirmation gate ──────────────────────────────────────
+        const needsConfirmation =
+          !options?.autoAccept && options?.requestConfirmation;
+
+        if (needsConfirmation) {
+          const approved = await options!.requestConfirmation!({
+            filePath,
+            content,
+            isOverwrite,
+          });
+
+          if (!approved) {
+            return {
+              content: `Write to ${filePath} was rejected by the user.`,
+              isError: false,
+            };
+          }
+        }
+
         if (signal?.aborted) throw new Error("Operation aborted");
 
         // Create parent directories
