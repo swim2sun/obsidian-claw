@@ -166,10 +166,8 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
         console.error("[Chat] Agent error:", event.error);
         break;
       case "compaction_start":
-        console.log(`[Chat] Compaction starting (${event.tokensBefore} tokens)`);
         break;
       case "compaction_done":
-        console.log(`[Chat] Compaction done: ${event.tokensBefore} → ${event.tokensAfter} tokens`);
         break;
     }
   }, []);

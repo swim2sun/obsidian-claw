@@ -56,7 +56,6 @@ export class DatabaseService {
         try {
           fs.copyFileSync(oldPath, dbPath);
           fs.unlinkSync(oldPath); // Remove old file
-          console.log("[Claw DB] Migrated database from", oldPath, "to", dbPath);
         } catch (err) {
           console.warn("[Claw DB] Failed to migrate database:", err);
         }
@@ -68,14 +67,12 @@ export class DatabaseService {
       try {
         const fileBuffer = fs.readFileSync(dbPath);
         this.db = new SQL.Database(fileBuffer);
-        console.log("[Claw DB] Loaded existing database from", dbPath);
       } catch (err) {
         console.error("[Claw DB] Failed to load database, creating new:", err);
         this.db = new SQL.Database();
       }
     } else {
       this.db = new SQL.Database();
-      console.log("[Claw DB] Created new database");
     }
 
     // Run migrations
@@ -105,7 +102,6 @@ export class DatabaseService {
       this.saveToDisk();
       this.db.close();
       this.db = null;
-      console.log("[Claw DB] Database closed");
     }
   }
 
@@ -352,8 +348,6 @@ export class DatabaseService {
     // Vacuum to reclaim space
     this.db!.run("VACUUM");
     this.dirty = true;
-
-    console.log("[Claw DB] Cleanup completed");
   }
 
   /**
@@ -389,12 +383,12 @@ export class DatabaseService {
   }
 
   private getPluginDir(): string {
-    const vaultPath = (this.app.vault.adapter as any).getBasePath();
+    const vaultPath = this.getVaultPath();
     return path.join(vaultPath, ".obsidian", "plugins", PLUGIN_ID);
   }
 
   private getVaultPath(): string {
-    return (this.app.vault.adapter as any).getBasePath();
+    return (this.app.vault.adapter as any).basePath || "";
   }
 
   private getDbPath(): string {
@@ -442,7 +436,6 @@ export class DatabaseService {
     const currentVersion = versionRow.length > 0 ? (versionRow[0].values[0][0] as number) : 0;
 
     if (currentVersion < SCHEMA_VERSION) {
-      console.log(`[Claw DB] Migrating from v${currentVersion} to v${SCHEMA_VERSION}`);
       this.runMigrations(currentVersion);
 
       // Update version — use DELETE + INSERT to avoid any partial state issues
@@ -514,8 +507,6 @@ export class DatabaseService {
     `);
     this.db!.run("CREATE INDEX IF NOT EXISTS idx_events_type ON events(type)");
     this.db!.run("CREATE INDEX IF NOT EXISTS idx_events_timestamp ON events(timestamp)");
-
-    console.log("[Claw DB] V1 schema created (note_views, task_events, trigger_runs, events)");
   }
 }
 

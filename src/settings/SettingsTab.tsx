@@ -475,9 +475,7 @@ export class ClawSettingTab extends PluginSettingTab {
 
     try {
       const credentials = await loginAntigravity({
-        onProgress: (message: string) => {
-          console.log(`[Claw] Antigravity: ${message}`);
-        },
+        onProgress: (_message: string) => {},
       });
 
       this.plugin.settings.antigravityCredentials = credentials;

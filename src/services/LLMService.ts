@@ -372,17 +372,6 @@ export class LLMService {
       requestId: `agent-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`,
     };
 
-    // Debug: log full request body (truncate contents for readability)
-    const debugBody = {
-      ...requestBody,
-      request: {
-        ...requestBody.request,
-        contents: `[${requestBody.request.contents.length} messages]`,
-        systemInstruction: `[${requestBody.request.systemInstruction?.parts?.length ?? 0} parts]`,
-      },
-    };
-    console.log("[LLMService] Full request body:", JSON.stringify(debugBody, null, 2));
-
     const requestHeaders: Record<string, string> = {
       Authorization: `Bearer ${credentials.accessToken}`,
       "Content-Type": "application/json",
@@ -444,7 +433,6 @@ export class LLMService {
             throw error;
           }
 
-          console.log(`[LLMService] Retryable error (${statusCode}), attempt ${attempt + 1}/${MAX_RETRIES}, waiting ${Math.ceil(delayMs / 1000)}s...`);
           await new Promise<void>((resolve, reject) => {
             const timer = setTimeout(resolve, delayMs);
             if (signal) {
@@ -614,18 +602,6 @@ export class LLMService {
         }
       }
     }
-
-    // Debug logging (compact)
-    console.debug("[LLMService] Gemini contents:", JSON.stringify(contents.map(c => ({
-      role: c.role,
-      parts: c.parts.map(p => {
-        if (p.functionCall) return `fc:${p.functionCall.name}${p.thoughtSignature ? '(+sig)' : ''}`;
-        if (p.functionResponse) return `fr:${p.functionResponse.name}`;
-        if (p.thought) return `thinking(${(p.text || '').length}c)`;
-        if (p.text !== undefined) return `text(${p.text.slice(0, 30)}...${p.thoughtSignature ? '+sig' : ''})`;
-        return "?";
-      }),
-    }))));
 
     return contents;
   }
@@ -873,15 +849,6 @@ export class LLMService {
               console.error("[LLMService] Gemini SSE stream ended with no data");
               reject(new Error("Cloud Code Assist API returned an empty response"));
             } else {
-              console.debug("[LLMService] Gemini SSE complete:", {
-                textLength: response.text.length,
-                toolCallCount: response.toolCalls.length,
-                finishReason: response.finishReason,
-                hasTextSignature: !!response.textSignature,
-                toolCallSignatures: response.toolCalls.map(
-                  (tc) => `${tc.name}:${tc.thoughtSignature ? "sig" : "none"}`
-                ),
-              });
               resolve(response);
             }
           });

@@ -83,11 +83,8 @@ export class TriggerService {
     await this.store.load();
     const triggers = this.store.getAll();
 
-    console.log(`[TriggerService] Loaded ${triggers.length} trigger(s)`);
-
     // Check if triggers should run on this device
     if (!this.settings.enableTriggersOnThisDevice) {
-      console.log("[TriggerService] Trigger execution disabled on this device. Enable in Settings → Triggers.");
       return;
     }
 
@@ -145,11 +142,8 @@ export class TriggerService {
     // Cancel running triggers
     for (const [id, controller] of this.runningTriggers.entries()) {
       controller.abort();
-      console.log(`[TriggerService] Cancelled running trigger: ${id}`);
     }
     this.runningTriggers.clear();
-
-    console.log("[TriggerService] Stopped");
   }
 
   // ─── Public API ──────────────────────────────────────────────────────
@@ -174,7 +168,6 @@ export class TriggerService {
       this.startTriggerTimer(newTrigger);
     }
 
-    console.log(`[TriggerService] Created trigger: ${newTrigger.name} (${newTrigger.id})`);
     return newTrigger;
   }
 
@@ -205,7 +198,6 @@ export class TriggerService {
   async deleteTrigger(id: string): Promise<void> {
     this.stopTriggerTimer(id);
     await this.store.remove(id);
-    console.log(`[TriggerService] Deleted trigger: ${id}`);
   }
 
   /**
@@ -288,7 +280,6 @@ export class TriggerService {
       }, intervalMs);
 
       this.intervalTimers.set(trigger.id, timer);
-      console.log(`[TriggerService] Started interval timer for ${trigger.name}: every ${trigger.event.minutes}min`);
     }
     // Cron triggers are handled by the central cron checker
   }
@@ -436,7 +427,6 @@ export class TriggerService {
 
     // Don't re-run if already running
     if (this.runningTriggers.has(trigger.id)) {
-      console.log(`[TriggerService] Trigger ${trigger.name} is already running, skipping`);
       return;
     }
 
@@ -459,7 +449,6 @@ export class TriggerService {
     let resultSummary: string | undefined;
 
     try {
-      console.log(`[TriggerService] Executing trigger: ${trigger.name}`);
       new Notice(`Claw: Running trigger "${trigger.name}"...`);
 
       // Build prompt from action
@@ -593,7 +582,6 @@ export class TriggerService {
           // Check if there were scheduled runs since lastRun
           const nextAfterLast = cron.next().getTime();
           if (nextAfterLast < now) {
-            console.log(`[TriggerService] Missed cron run for: ${trigger.name}`);
             // Execute the missed run
             const context: TriggerContext = {
               trigger,
@@ -609,14 +597,7 @@ export class TriggerService {
         }
       }
 
-      if (trigger.event.type === "on-interval") {
-        const missedMs = now - trigger.lastRun;
-        const intervalMs = trigger.event.minutes * 60 * 1000;
-        if (missedMs > intervalMs * 2) {
-          console.log(`[TriggerService] Missed interval run for: ${trigger.name} (${Math.round(missedMs / 60000)}min late)`);
-          // Don't auto-execute missed intervals, just log it
-        }
-      }
+      // on-interval: missed runs are not auto-executed (only logged before cleanup)
     }
   }
 

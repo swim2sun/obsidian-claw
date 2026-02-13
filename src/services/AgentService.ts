@@ -200,10 +200,6 @@ export class AgentService {
           const tokensBefore = estimateConversationTokens(conversation);
           this.emit({ type: "compaction_start", tokensBefore });
 
-          console.log(
-            `[AgentService] Auto-compacting conversation (${tokensBefore} estimated tokens)...`
-          );
-
           const result = await compactConversation(
             conversation,
             this.llmService,
@@ -222,10 +218,6 @@ export class AgentService {
             tokensBefore: result.tokensBefore,
             tokensAfter: result.tokensAfter,
           });
-
-          console.log(
-            `[AgentService] Compaction done: ${result.tokensBefore} → ${result.tokensAfter} tokens`
-          );
         } catch (compactionError: any) {
           console.error("[AgentService] Compaction failed, continuing without:", compactionError);
           // Continue without compaction — better to try than fail
@@ -374,8 +366,6 @@ export class AgentService {
 
         this.emit({ type: "turn_complete", turnIndex });
         turnIndex++;
-
-        console.log(`[AgentService] Turn ${turnIndex} complete, continuing agent loop...`);
       }
 
       if (turnIndex >= MAX_TURNS) {

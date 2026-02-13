@@ -79,8 +79,6 @@ export class TaskTracker {
       }
     });
     this.eventRefs.push(renameRef);
-
-    console.log("[Claw TaskTracker] Started, tracking", this.snapshots.size, "files");
   }
 
   /**
@@ -100,7 +98,6 @@ export class TaskTracker {
     this.eventRefs = [];
 
     this.snapshots.clear();
-    console.log("[Claw TaskTracker] Stopped");
   }
 
   // ─── Query Helpers ──────────────────────────────────────────

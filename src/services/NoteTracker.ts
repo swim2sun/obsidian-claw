@@ -61,8 +61,6 @@ export class NoteTracker {
     if (activeFile) {
       this.handleFileOpen(activeFile);
     }
-
-    console.log("[Claw NoteTracker] Started");
   }
 
   /**
@@ -77,8 +75,6 @@ export class NoteTracker {
       this.app.workspace.offref(ref);
     }
     this.eventRefs = [];
-
-    console.log("[Claw NoteTracker] Stopped");
   }
 
   // ─── Query Helpers (delegating to DatabaseService) ──────────

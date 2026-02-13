@@ -309,7 +309,6 @@ export default class ClawPlugin extends Plugin {
         }
       );
       await this.triggerService.start();
-      console.log("[Claw] Trigger service started");
     } catch (err) {
       console.error("[Claw] Failed to initialize trigger service:", err);
     }
@@ -331,8 +330,6 @@ export default class ClawPlugin extends Plugin {
 
       // Record plugin load event
       this.db.recordEvent("plugin-load");
-
-      console.log("[Claw] Database and trackers initialized");
     } catch (err) {
       console.error("[Claw] Failed to initialize database:", err);
       new Notice("Claw: Failed to initialize analytics database. Tracking will be disabled.");
@@ -344,21 +341,13 @@ export default class ClawPlugin extends Plugin {
    */
   private ensureDefaultSkills(): void {
     const vaultPath = this.getVaultPath();
-    console.log(`[Claw] Vault path: "${vaultPath}"`);
     if (!vaultPath) {
       console.warn("[Claw] Could not determine vault path, skipping default skills");
       return;
     }
 
     try {
-      const created = installDefaultSkills(vaultPath);
-      if (created > 0) {
-        console.log(
-          `[Claw] Installed ${created} default skill(s) in ${SKILLS_DIR}/`
-        );
-      } else {
-        console.log("[Claw] Default skills already installed or up to date");
-      }
+      installDefaultSkills(vaultPath);
     } catch (error) {
       console.warn("[Claw] Failed to install default skills:", error);
     }
@@ -377,10 +366,6 @@ export default class ClawPlugin extends Plugin {
     const result = loadSkills(vaultPath, this.settings.disabledSkills);
     this.skills = result.skills;
     this.skillDiagnostics = result.diagnostics;
-
-    console.log(
-      `[Claw] Loaded ${this.skills.length} skill(s)${this.skills.length > 0 ? ": " + this.skills.map((s) => s.name).join(", ") : ""}`
-    );
 
     if (this.skillDiagnostics.length > 0) {
       console.warn(
