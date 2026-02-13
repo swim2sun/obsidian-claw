@@ -4,7 +4,7 @@ import { PiAgentView } from "@/components/PiAgentView";
 import { PiAgentSettingTab } from "@/settings/SettingsTab";
 import { DEFAULT_SETTINGS, type PiAgentSettings } from "@/types";
 import type { Skill, SkillDiagnostic } from "@/skills/types";
-import { loadSkills, SKILLS_DIR } from "@/skills/SkillsLoader";
+import { loadSkills, installDefaultSkills, SKILLS_DIR } from "@/skills/SkillsLoader";
 
 export default class PiAgentPlugin extends Plugin {
   settings: PiAgentSettings = DEFAULT_SETTINGS;
@@ -17,6 +17,9 @@ export default class PiAgentPlugin extends Plugin {
   async onload() {
     // Load settings
     await this.loadSettings();
+
+    // Install default skills on first run (creates .pi/skills/ with bundled skills)
+    this.ensureDefaultSkills();
 
     // Load skills from vault
     this.reloadSkills();
@@ -62,6 +65,25 @@ export default class PiAgentPlugin extends Plugin {
   }
 
   /**
+   * Install default skills if the .pi/skills/ directory doesn't exist yet.
+   */
+  private ensureDefaultSkills(): void {
+    const vaultPath = this.getVaultPath();
+    if (!vaultPath) return;
+
+    try {
+      const created = installDefaultSkills(vaultPath);
+      if (created > 0) {
+        console.log(
+          `[Pi Agent] Installed ${created} default skill(s) in ${SKILLS_DIR}/`
+        );
+      }
+    } catch (error) {
+      console.warn("[Pi Agent] Failed to install default skills:", error);
+    }
+  }
+
+  /**
    * Reload skills from the vault's .pi/skills/ directory.
    */
   reloadSkills(): void {
@@ -84,6 +106,9 @@ export default class PiAgentPlugin extends Plugin {
         this.skillDiagnostics
       );
     }
+
+    // Notify listeners (e.g. Chat component) that skills have changed
+    this.app.workspace.trigger("pi-agent:skills-updated", this.skills);
   }
 
   /**

@@ -7,11 +7,12 @@
  */
 
 import * as React from "react";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { App } from "obsidian";
 import type PiAgentPlugin from "@/main";
 import { AI_SENDER, USER_SENDER } from "@/constants";
 import type { ChatMessage, ToolCallInfo } from "@/types";
+import type { Skill } from "@/skills/types";
 import { ChatInput } from "@/components/ChatInput";
 import { ChatMessages } from "@/components/ChatMessages";
 import { ChatControls } from "@/components/ChatControls";
@@ -31,6 +32,20 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [currentStreamingText, setCurrentStreamingText] = useState("");
   const [currentToolCalls, setCurrentToolCalls] = useState<ToolCallInfo[]>([]);
+  const [skills, setSkills] = useState<Skill[]>(plugin.skills);
+
+  // Listen for skills changes (hot reload, settings toggle, etc.)
+  useEffect(() => {
+    const handler = (_skills: Skill[]) => {
+      setSkills([..._skills]);
+    };
+    // Use workspace events for cross-component communication
+    // Cast needed because Obsidian types don't know our custom event
+    const ref = (app.workspace as any).on("pi-agent:skills-updated", handler);
+    return () => {
+      app.workspace.offref(ref);
+    };
+  }, [app]);
 
   // Agent conversation history (internal, includes tool results)
   const conversationRef = useRef<AgentConversationMessage[]>([]);
@@ -133,7 +148,7 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
         plugin.settings,
         app,
         handleAgentEvent,
-        plugin.skills,
+        skills,
         async (updatedCredentials) => {
           plugin.settings.antigravityCredentials = updatedCredentials;
           await plugin.saveSettings();
@@ -226,7 +241,7 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
         agentRef.current = null;
       }
     },
-    [messages, isLoading, app, plugin, handleAgentEvent]
+    [messages, isLoading, app, plugin, skills, handleAgentEvent]
   );
 
   // ─── Stop / New Chat / Delete ───────────────────────────────────────
@@ -269,7 +284,7 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
         onStop={handleStopGeneration}
         isLoading={isLoading}
         settings={plugin.settings}
-        skills={plugin.skills}
+        skills={skills}
       />
     </div>
   );

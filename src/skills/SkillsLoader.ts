@@ -403,11 +403,13 @@ export function expandSkillCommand(text: string, skills: Skill[]): string {
  * @param skillDir  Absolute path to the skill directory (e.g., <vault>/.pi/skills/my-skill/)
  * @param name      Skill name
  * @param description  Skill description
+ * @param body      Optional body content (if not provided, uses a generic template)
  */
 export function createSkillTemplate(
   skillDir: string,
   name: string,
-  description: string
+  description: string,
+  body?: string
 ): void {
   const fs = require("node:fs") as typeof import("node:fs");
   const path = require("node:path") as typeof import("node:path");
@@ -416,12 +418,8 @@ export function createSkillTemplate(
   fs.mkdirSync(skillDir, { recursive: true });
 
   const filePath = path.join(skillDir, "SKILL.md");
-  const content = `---
-name: ${name}
-description: ${description}
----
 
-# ${name}
+  const defaultBody = `# ${name}
 
 Add your skill instructions here. The agent will read this file when the task
 matches the description above.
@@ -430,8 +428,226 @@ matches the description above.
 
 - Use relative paths (resolved against this skill's directory)
 - Be specific about the steps the agent should follow
-- Include any relevant context or constraints
+- Include any relevant context or constraints`;
+
+  const content = `---
+name: ${name}
+description: ${description}
+---
+
+${body || defaultBody}
 `;
 
   fs.writeFileSync(filePath, content, "utf-8");
+}
+
+// ─── Default Skills ───────────────────────────────────────────────────────
+
+interface DefaultSkillDef {
+  name: string;
+  description: string;
+  body: string;
+}
+
+const DEFAULT_SKILLS: DefaultSkillDef[] = [
+  {
+    name: "refactor",
+    description:
+      "Refactor code for improved readability, maintainability, and performance.",
+    body: `# Refactor
+
+When refactoring code, follow these steps:
+
+1. **Read** the target file(s) first to understand the current implementation.
+2. **Identify code smells**: duplication, overly long functions, unclear names, deep nesting, tight coupling.
+3. **Plan changes**: decide on the approach before editing. Prefer small, incremental transformations.
+4. **Apply changes** using the edit tool for surgical replacements.
+5. **Verify** the refactored code preserves the original behavior.
+
+## Principles
+
+- Prefer pure functions and clear data flow
+- Extract repeated logic into named helpers
+- Use descriptive variable and function names
+- Keep functions short (< 30 lines is a good target)
+- Reduce nesting depth — use early returns or guard clauses
+- Move magic numbers and strings into named constants
+- Ensure no regressions: behavior must remain the same`,
+  },
+  {
+    name: "review",
+    description:
+      "Review code and provide actionable feedback on quality, bugs, and improvements.",
+    body: `# Code Review
+
+When reviewing code, provide structured, actionable feedback:
+
+## Process
+
+1. **Read** the file(s) to review in full.
+2. **Summarize** what the code does in 1-2 sentences.
+3. **Analyze** the following dimensions:
+   - **Correctness**: Are there logic errors, off-by-one bugs, unhandled edge cases?
+   - **Readability**: Is the code clear? Are names descriptive? Is the structure easy to follow?
+   - **Performance**: Any unnecessary allocations, O(n^2) loops, or blocking calls?
+   - **Security**: Input validation? SQL injection? XSS? Secret exposure?
+   - **Maintainability**: Is it easy to modify? Are there hard-coded values?
+4. **List issues** as bullet points with severity (critical / warning / nit).
+5. **Suggest fixes** — provide concrete code snippets when possible.
+
+## Output Format
+
+\`\`\`
+## Summary
+<what the code does>
+
+## Issues
+- [critical] <description> → <suggested fix>
+- [warning] <description> → <suggested fix>
+- [nit] <description> → <suggested fix>
+
+## Overall
+<brief verdict and next steps>
+\`\`\``,
+  },
+  {
+    name: "create-note",
+    description:
+      "Create well-structured Obsidian Markdown notes with frontmatter and links.",
+    body: `# Create Note
+
+When creating Obsidian notes, follow these conventions:
+
+## Structure
+
+1. **YAML frontmatter** at the top:
+   \`\`\`yaml
+   ---
+   title: Note Title
+   date: YYYY-MM-DD
+   tags: [tag1, tag2]
+   ---
+   \`\`\`
+
+2. **Heading hierarchy**: Use \`# H1\` for the title (matching frontmatter), \`## H2\` for sections, \`### H3\` for subsections.
+
+3. **Internal links**: Use \`[[Other Note]]\` to link to other notes in the vault. Use \`[[Note|display text]]\` for custom link text.
+
+4. **Tags**: Use \`#tag\` inline or in frontmatter array. Prefer frontmatter for primary tags, inline for contextual.
+
+5. **Code blocks**: Always specify the language for syntax highlighting.
+
+6. **Lists**: Use \`-\` for unordered lists, \`1.\` for ordered lists. Nest with 2 or 4 spaces.
+
+## Guidelines
+
+- Keep notes atomic — one concept per note (Zettelkasten-style)
+- Use clear, searchable titles
+- Add a brief summary at the top of longer notes
+- Link to related notes at the bottom in a "See also" section
+- Write in the vault's working directory unless a specific path is requested`,
+  },
+  {
+    name: "explain",
+    description:
+      "Explain code, concepts, or errors step by step with clear examples.",
+    body: `# Explain
+
+When explaining something, follow this approach:
+
+## Process
+
+1. **Read** the relevant code or context first.
+2. **Start with the big picture** — what does this code/concept do at a high level?
+3. **Break it down** step by step:
+   - Walk through the execution flow
+   - Explain key decisions and trade-offs
+   - Highlight important patterns or idioms used
+4. **Use analogies** when explaining abstract concepts.
+5. **Provide examples** — show inputs and expected outputs.
+6. **Summarize** the key takeaway.
+
+## For Error Explanations
+
+1. Quote the exact error message
+2. Explain what the error means in plain language
+3. Identify the root cause in the code
+4. Provide a fix with a code snippet
+5. Explain how to prevent it in the future
+
+## Style
+
+- Use clear, concise language
+- Avoid jargon unless explaining it
+- Use code blocks with comments for code walkthroughs
+- Keep paragraphs short (2-3 sentences max)`,
+  },
+  {
+    name: "debug",
+    description:
+      "Systematically debug issues by analyzing code, errors, and runtime behavior.",
+    body: `# Debug
+
+When debugging an issue, follow this systematic approach:
+
+## Process
+
+1. **Reproduce**: Understand the expected vs. actual behavior. Read relevant files.
+2. **Gather evidence**:
+   - Read error messages and stack traces
+   - Check logs using bash (\`grep\`, \`tail\`, etc.)
+   - Read the code around the suspected area
+3. **Form hypotheses**: List 2-3 possible causes ranked by likelihood.
+4. **Test hypotheses** one at a time:
+   - Add targeted logging via edit if needed
+   - Run specific commands to verify state
+   - Check edge cases and boundary conditions
+5. **Fix**: Apply the minimal change that addresses the root cause.
+6. **Verify**: Confirm the fix resolves the issue and doesn't introduce regressions.
+
+## Common Checks
+
+- Are all variables initialized before use?
+- Are async operations properly awaited?
+- Are error cases handled (null, undefined, empty array)?
+- Are types correct (string vs number, etc.)?
+- Are file paths correct (relative vs absolute)?
+- Are environment variables set?
+- Are dependencies installed and at the right version?
+
+## Anti-Patterns to Avoid
+
+- Don't guess — gather evidence first
+- Don't change multiple things at once — isolate variables
+- Don't ignore warnings or deprecation notices
+- Don't assume — verify every assumption`,
+  },
+];
+
+/**
+ * Install default skills into a vault's .pi/skills/ directory.
+ * Only creates skills that don't already exist.
+ *
+ * @param vaultPath  Absolute path to the vault root
+ * @returns Number of skills created
+ */
+export function installDefaultSkills(vaultPath: string): number {
+  const fs = require("node:fs") as typeof import("node:fs");
+  const path = require("node:path") as typeof import("node:path");
+
+  const skillsDir = path.join(vaultPath, SKILLS_DIR);
+  let created = 0;
+
+  for (const def of DEFAULT_SKILLS) {
+    const skillDir = path.join(skillsDir, def.name);
+    const skillFile = path.join(skillDir, "SKILL.md");
+
+    // Skip if skill already exists
+    if (fs.existsSync(skillFile)) continue;
+
+    createSkillTemplate(skillDir, def.name, def.description, def.body);
+    created++;
+  }
+
+  return created;
 }
