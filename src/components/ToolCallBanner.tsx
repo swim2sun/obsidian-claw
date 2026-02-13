@@ -1,16 +1,16 @@
 /**
  * ToolCallBanner — displays tool call status within the chat.
  *
- * Shows a compact banner for each tool call with:
- * - Tool name and status indicator
- * - Expandable args/output section
- * - Error state
- *
- * Reference: obsidian-copilot's ToolCallBanner pattern.
+ * Different display modes per tool type:
+ * - write: file path + content preview (max 4 lines), click to open file
+ * - edit: file path + inline diff preview, click to open file
+ * - bash: full command (highlighted) + output (last 5 lines), click to expand
+ * - read/vault_search/vault_info: compact banner with brief args
  */
 
 import * as React from "react";
 import { useState, useCallback, memo, useRef, useEffect } from "react";
+import type { App } from "obsidian";
 import type { ToolCallInfo } from "@/types";
 
 // ─── Icons ────────────────────────────────────────────────────────────────
@@ -103,8 +103,6 @@ const WriteIcon: React.FC<{ size?: number }> = ({ size = 14 }) => (
   </svg>
 );
 
-// ─── Tool Icon Selector ─────────────────────────────────────────────────
-
 const SearchIcon: React.FC<{ size?: number }> = ({ size = 14 }) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
@@ -172,7 +170,6 @@ function getStatusStyle(toolCall: ToolCallInfo): {
     return { dotClass: "running", label: "Running..." };
   }
   if (toolCall.result !== undefined) {
-    // Check for rejected edits
     if (
       toolCall.toolName === "edit" &&
       toolCall.result.startsWith("Edit to ") &&
@@ -185,15 +182,603 @@ function getStatusStyle(toolCall: ToolCallInfo): {
   return { dotClass: "pending", label: "Pending" };
 }
 
-// ─── Format Args for Display ────────────────────────────────────────────
+// ─── Helpers ────────────────────────────────────────────────────────────
 
-function formatArgs(toolName: string, args: Record<string, unknown>): string {
+function getFilePath(args: Record<string, unknown>): string {
+  return (args.path as string) || (args.file_path as string) || "";
+}
+
+function getFileName(filePath: string): string {
+  const parts = filePath.split("/");
+  return parts[parts.length - 1] || filePath;
+}
+
+/** Open a file in Obsidian — converts absolute/relative paths to vault-relative */
+function openFileInVault(app: App, filePath: string) {
+  if (!filePath) return;
+  const vaultBasePath = (app.vault.adapter as any).basePath as string || "";
+
+  let vaultRelative = filePath;
+
+  // If it's an absolute path, strip the vault base path prefix
+  if (vaultBasePath && filePath.startsWith(vaultBasePath)) {
+    vaultRelative = filePath.slice(vaultBasePath.length);
+  }
+
+  // Remove leading slash
+  if (vaultRelative.startsWith("/")) {
+    vaultRelative = vaultRelative.slice(1);
+  }
+
+  app.workspace.openLinkText(vaultRelative, "", false);
+}
+
+// ─── Write Tool Call ────────────────────────────────────────────────────
+
+const MAX_WRITE_PREVIEW_LINES = 4;
+
+const WriteToolCall: React.FC<{ toolCall: ToolCallInfo; app?: App }> = memo(
+  ({ toolCall, app }) => {
+    const [isExpanded, setIsExpanded] = useState(false);
+    const status = getStatusStyle(toolCall);
+    const filePath = getFilePath(toolCall.args);
+    const content = (toolCall.args.content as string) || "";
+    const lines = content.split("\n");
+    const hasMore = lines.length > MAX_WRITE_PREVIEW_LINES;
+    const previewLines = isExpanded ? lines : lines.slice(0, MAX_WRITE_PREVIEW_LINES);
+
+    const handleClick = useCallback(() => {
+      if (app && filePath) openFileInVault(app, filePath);
+    }, [app, filePath]);
+
+    return (
+      <div className={`pi-tool-call ${toolCall.error ? "pi-tool-call-error" : ""}`}>
+        <button className="pi-tool-call-header" onClick={handleClick} title="Click to open file">
+          <span className="pi-tool-call-icon">{getToolIcon("write")}</span>
+          <span className="pi-tool-call-name">{toolCall.displayName}</span>
+          <span className="pi-tool-call-args-brief" title={filePath}>
+            {getFileName(filePath)}
+          </span>
+          <span className={`pi-tool-call-status ${status.dotClass}`}>
+            {toolCall.isExecuting && <span className="pi-agent-spinner" />}
+            {status.label}
+          </span>
+        </button>
+
+        {/* Content preview */}
+        {content && !toolCall.isExecuting && (
+          <div className="pi-tool-call-inline-preview">
+            <pre className="pi-tool-call-preview-code">
+              {previewLines.join("\n")}
+            </pre>
+            {hasMore && (
+              <button
+                className="pi-tool-call-diff-toggle"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsExpanded(!isExpanded);
+                }}
+              >
+                {isExpanded ? "Show less" : `Show ${lines.length - MAX_WRITE_PREVIEW_LINES} more lines`}
+              </button>
+            )}
+          </div>
+        )}
+
+        {toolCall.error && (
+          <div className="pi-tool-call-body">
+            <div className="pi-tool-call-section">
+              <div className="pi-tool-call-section-label pi-tool-call-error-label">Error</div>
+              <pre className="pi-tool-call-output pi-tool-call-error-output">{toolCall.error}</pre>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+);
+WriteToolCall.displayName = "WriteToolCall";
+
+// ─── Edit Tool Call ─────────────────────────────────────────────────────
+
+const MAX_INLINE_DIFF_LINES = 4;
+
+const EditToolCall: React.FC<{ toolCall: ToolCallInfo; app?: App }> = memo(
+  ({ toolCall, app }) => {
+    const [isDiffExpanded, setIsDiffExpanded] = useState(false);
+    const status = getStatusStyle(toolCall);
+    const filePath = getFilePath(toolCall.args);
+
+    const isEditWithDiff =
+      !toolCall.isExecuting &&
+      toolCall.result &&
+      hasDiffContent(toolCall.result);
+
+    const diffLines = isEditWithDiff ? getDiffChangeLines(toolCall.result!) : [];
+    const hasMoreLines = diffLines.length > MAX_INLINE_DIFF_LINES;
+    const visibleDiffLines = isDiffExpanded
+      ? diffLines
+      : diffLines.slice(0, MAX_INLINE_DIFF_LINES);
+
+    const handleClick = useCallback(() => {
+      if (app && filePath) openFileInVault(app, filePath);
+    }, [app, filePath]);
+
+    return (
+      <div className={`pi-tool-call ${toolCall.error ? "pi-tool-call-error" : ""}`}>
+        <button className="pi-tool-call-header" onClick={handleClick} title="Click to open file">
+          <span className="pi-tool-call-icon">{getToolIcon("edit")}</span>
+          <span className="pi-tool-call-name">{toolCall.displayName}</span>
+          <span className="pi-tool-call-args-brief" title={filePath}>
+            {getFileName(filePath)}
+          </span>
+          <span className={`pi-tool-call-status ${status.dotClass}`}>
+            {toolCall.isExecuting && <span className="pi-agent-spinner" />}
+            {status.label}
+          </span>
+        </button>
+
+        {/* Inline diff preview */}
+        {isEditWithDiff && diffLines.length > 0 && (
+          <div className="pi-tool-call-inline-diff">
+            <pre className="pi-tool-call-diff pi-tool-call-inline-diff-content">
+              {visibleDiffLines.map((line, i) => (
+                <span
+                  key={i}
+                  className={
+                    line.startsWith("-") ? "pi-diff-removed" :
+                    line.startsWith("+") ? "pi-diff-added" : ""
+                  }
+                >
+                  {line}
+                  {i < visibleDiffLines.length - 1 ? "\n" : ""}
+                </span>
+              ))}
+            </pre>
+            {hasMoreLines && (
+              <button
+                className="pi-tool-call-diff-toggle"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsDiffExpanded(!isDiffExpanded);
+                }}
+              >
+                {isDiffExpanded ? "Show less" : `Show ${diffLines.length - MAX_INLINE_DIFF_LINES} more lines`}
+              </button>
+            )}
+          </div>
+        )}
+
+        {toolCall.error && (
+          <div className="pi-tool-call-body">
+            <div className="pi-tool-call-section">
+              <div className="pi-tool-call-section-label pi-tool-call-error-label">Error</div>
+              <pre className="pi-tool-call-output pi-tool-call-error-output">{toolCall.error}</pre>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+);
+EditToolCall.displayName = "EditToolCall";
+
+// ─── Read Tool Call ─────────────────────────────────────────────────────
+
+const MAX_READ_PREVIEW_LINES = 4;
+
+/** Parse read tool output: strip line number prefix (e.g. "     1|content" → { lineNo: "1", text: "content" }) */
+function parseReadLine(raw: string): { lineNo: string; text: string } | null {
+  // Format: 6-char padded number + "|" + content
+  const match = raw.match(/^\s*(\d+)\|(.*)$/);
+  if (match) {
+    return { lineNo: match[1], text: match[2] };
+  }
+  return null;
+}
+
+const ReadToolCall: React.FC<{ toolCall: ToolCallInfo; app?: App }> = memo(
+  ({ toolCall, app }) => {
+    const [isExpanded, setIsExpanded] = useState(false);
+    const status = getStatusStyle(toolCall);
+    const filePath = getFilePath(toolCall.args);
+    const content = toolCall.result || "";
+
+    // Split lines, separate truncation notices from code
+    const allRawLines = content.split("\n");
+    const codeLines: { lineNo: string; text: string }[] = [];
+    let truncationNotice = "";
+
+    for (const raw of allRawLines) {
+      const parsed = parseReadLine(raw);
+      if (parsed) {
+        codeLines.push(parsed);
+      } else if (raw.startsWith("[") && raw.includes("lines")) {
+        truncationNotice = raw;
+      }
+    }
+
+    const hasMore = codeLines.length > MAX_READ_PREVIEW_LINES;
+    const visibleLines = isExpanded ? codeLines : codeLines.slice(0, MAX_READ_PREVIEW_LINES);
+
+    const handleClick = useCallback(() => {
+      if (app && filePath) openFileInVault(app, filePath);
+    }, [app, filePath]);
+
+    return (
+      <div className={`pi-tool-call ${toolCall.error ? "pi-tool-call-error" : ""}`}>
+        <button className="pi-tool-call-header" onClick={handleClick} title="Click to open file">
+          <span className="pi-tool-call-icon">{getToolIcon("read")}</span>
+          <span className="pi-tool-call-name">{toolCall.displayName}</span>
+          <span className="pi-tool-call-args-brief" title={filePath}>
+            {getFileName(filePath)}
+          </span>
+          <span className={`pi-tool-call-status ${status.dotClass}`}>
+            {toolCall.isExecuting && <span className="pi-agent-spinner" />}
+            {status.label}
+          </span>
+        </button>
+
+        {/* Formatted content preview with line numbers */}
+        {codeLines.length > 0 && !toolCall.isExecuting && (
+          <div className="pi-tool-call-inline-preview">
+            <pre className="pi-tool-call-preview-code pi-tool-call-read-code">
+              {visibleLines.map((line, i) => (
+                <span key={i} className="pi-tool-call-read-line">
+                  <span className="pi-tool-call-read-linenum">{line.lineNo.trim()}</span>{line.text}{i < visibleLines.length - 1 ? "\n" : ""}
+                </span>
+              ))}
+            </pre>
+            {hasMore && (
+              <button
+                className="pi-tool-call-diff-toggle"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsExpanded(!isExpanded);
+                }}
+              >
+                {isExpanded ? "Show less" : `Show ${codeLines.length - MAX_READ_PREVIEW_LINES} more lines`}
+              </button>
+            )}
+            {truncationNotice && !isExpanded && (
+              <div className="pi-tool-call-read-notice">{truncationNotice}</div>
+            )}
+          </div>
+        )}
+
+        {toolCall.error && (
+          <div className="pi-tool-call-body">
+            <div className="pi-tool-call-section">
+              <div className="pi-tool-call-section-label pi-tool-call-error-label">Error</div>
+              <pre className="pi-tool-call-output pi-tool-call-error-output">{toolCall.error}</pre>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+);
+ReadToolCall.displayName = "ReadToolCall";
+
+// ─── Vault Search Tool Call ──────────────────────────────────────────────
+
+const MAX_SEARCH_PREVIEW_LINES = 5;
+
+/** Parse vault search results into structured items */
+interface SearchResultItem {
+  path: string;
+  tags?: string;
+  snippet?: string;
+}
+
+function parseSearchResults(output: string): { summary: string; items: SearchResultItem[] } {
+  const lines = output.split("\n");
+  const summary = lines[0] || "";
+  const items: SearchResultItem[] = [];
+  let current: SearchResultItem | null = null;
+
+  for (const line of lines.slice(1)) {
+    const pathMatch = line.match(/^- \*\*(.+?)\*\*$/);
+    if (pathMatch) {
+      if (current) items.push(current);
+      current = { path: pathMatch[1] };
+      continue;
+    }
+    if (current) {
+      const tagMatch = line.match(/^\s+Tags:\s+(.+)$/);
+      if (tagMatch) {
+        current.tags = tagMatch[1];
+        continue;
+      }
+      const snippetMatch = line.match(/^\s+>\s+(.+)$/);
+      if (snippetMatch) {
+        current.snippet = snippetMatch[1];
+        continue;
+      }
+    }
+  }
+  if (current) items.push(current);
+  return { summary, items };
+}
+
+const MAX_SEARCH_RESULTS = 3;
+
+const VaultSearchToolCall: React.FC<{ toolCall: ToolCallInfo }> = memo(({ toolCall }) => {
+  const [isExpanded, setIsExpanded] = useState(false);
+  const status = getStatusStyle(toolCall);
+  const query = (toolCall.args.query as string) || "";
+  const output = toolCall.result || "";
+  const { summary, items } = parseSearchResults(output);
+  const hasMore = items.length > MAX_SEARCH_RESULTS;
+  const visibleItems = isExpanded ? items : items.slice(0, MAX_SEARCH_RESULTS);
+
+  return (
+    <div className={`pi-tool-call ${toolCall.error ? "pi-tool-call-error" : ""}`}>
+      <div className="pi-tool-call-header pi-tool-call-header-static">
+        <span className="pi-tool-call-icon">{getToolIcon("vault_search")}</span>
+        <span className="pi-tool-call-name">{toolCall.displayName}</span>
+        <span className="pi-tool-call-args-brief" title={query}>
+          "{query}"
+        </span>
+        <span className={`pi-tool-call-status ${status.dotClass}`}>
+          {toolCall.isExecuting && <span className="pi-agent-spinner" />}
+          {status.label}
+        </span>
+      </div>
+
+      {items.length > 0 && !toolCall.isExecuting && (
+        <div className="pi-tool-call-search-results">
+          <div className="pi-tool-call-search-summary">{summary}</div>
+          {visibleItems.map((item, i) => (
+            <div key={i} className="pi-tool-call-search-item">
+              <div className="pi-tool-call-search-path">{item.path}</div>
+              {item.tags && (
+                <div className="pi-tool-call-search-tags">{item.tags}</div>
+              )}
+              {item.snippet && (
+                <div className="pi-tool-call-search-snippet">{item.snippet}</div>
+              )}
+            </div>
+          ))}
+          {hasMore && (
+            <button
+              className="pi-tool-call-diff-toggle"
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsExpanded(!isExpanded);
+              }}
+            >
+              {isExpanded ? "Show less" : `Show ${items.length - MAX_SEARCH_RESULTS} more results`}
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Fallback for non-standard output or no matches */}
+      {items.length === 0 && output && !toolCall.isExecuting && (
+        <div className="pi-tool-call-inline-preview">
+          <pre className="pi-tool-call-preview-code">{output}</pre>
+        </div>
+      )}
+
+      {toolCall.error && (
+        <div className="pi-tool-call-body">
+          <div className="pi-tool-call-section">
+            <div className="pi-tool-call-section-label pi-tool-call-error-label">Error</div>
+            <pre className="pi-tool-call-output pi-tool-call-error-output">{toolCall.error}</pre>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+});
+VaultSearchToolCall.displayName = "VaultSearchToolCall";
+
+// ─── Vault Info Tool Call ───────────────────────────────────────────────
+
+const MAX_INFO_PREVIEW_LINES = 5;
+
+const VaultInfoToolCall: React.FC<{ toolCall: ToolCallInfo }> = memo(({ toolCall }) => {
+  const [isExpanded, setIsExpanded] = useState(false);
+  const status = getStatusStyle(toolCall);
+  const command = (toolCall.args.command as string) || "";
+  const path = (toolCall.args.path as string) || "";
+  const argsDisplay = `${command}${path ? " " + path : ""}`;
+  const output = toolCall.result || "";
+  const lines = output.split("\n").filter((l) => l.trim());
+  const hasMore = lines.length > MAX_INFO_PREVIEW_LINES;
+  const visibleLines = isExpanded ? lines : lines.slice(0, MAX_INFO_PREVIEW_LINES);
+
+  return (
+    <div className={`pi-tool-call ${toolCall.error ? "pi-tool-call-error" : ""}`}>
+      <div className="pi-tool-call-header pi-tool-call-header-static">
+        <span className="pi-tool-call-icon">{getToolIcon("vault_info")}</span>
+        <span className="pi-tool-call-name">{toolCall.displayName}</span>
+        <span className="pi-tool-call-args-brief" title={argsDisplay}>
+          {argsDisplay}
+        </span>
+        <span className={`pi-tool-call-status ${status.dotClass}`}>
+          {toolCall.isExecuting && <span className="pi-agent-spinner" />}
+          {status.label}
+        </span>
+      </div>
+
+      {lines.length > 0 && !toolCall.isExecuting && (
+        <div className="pi-tool-call-inline-preview">
+          <pre className="pi-tool-call-preview-code">{visibleLines.join("\n")}</pre>
+          {hasMore && (
+            <button
+              className="pi-tool-call-diff-toggle"
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsExpanded(!isExpanded);
+              }}
+            >
+              {isExpanded ? "Show less" : `Show ${lines.length - MAX_INFO_PREVIEW_LINES} more lines`}
+            </button>
+          )}
+        </div>
+      )}
+
+      {toolCall.error && (
+        <div className="pi-tool-call-body">
+          <div className="pi-tool-call-section">
+            <div className="pi-tool-call-section-label pi-tool-call-error-label">Error</div>
+            <pre className="pi-tool-call-output pi-tool-call-error-output">{toolCall.error}</pre>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+});
+VaultInfoToolCall.displayName = "VaultInfoToolCall";
+
+// ─── Bash Tool Call ─────────────────────────────────────────────────────
+
+const MAX_BASH_OUTPUT_LINES = 5;
+
+const BashToolCall: React.FC<{ toolCall: ToolCallInfo }> = memo(({ toolCall }) => {
+  const [isOutputExpanded, setIsOutputExpanded] = useState(false);
+  const outputRef = useRef<HTMLPreElement>(null);
+  const status = getStatusStyle(toolCall);
+  const command = (toolCall.args.command as string) || "";
+  const output = toolCall.result || "";
+  const outputLines = output.split("\n");
+  const hasMoreOutput = outputLines.length > MAX_BASH_OUTPUT_LINES;
+  const visibleOutputLines = isOutputExpanded
+    ? outputLines
+    : outputLines.slice(-MAX_BASH_OUTPUT_LINES);
+
+  // Auto-scroll output when streaming
+  useEffect(() => {
+    if (outputRef.current && toolCall.isExecuting) {
+      outputRef.current.scrollTop = outputRef.current.scrollHeight;
+    }
+  }, [toolCall.result, toolCall.isExecuting]);
+
+  return (
+    <div className={`pi-tool-call ${toolCall.error ? "pi-tool-call-error" : ""}`}>
+      {/* Header with status only */}
+      <div className="pi-tool-call-header pi-tool-call-header-static">
+        <span className="pi-tool-call-icon">{getToolIcon("bash")}</span>
+        <span className="pi-tool-call-name">{toolCall.displayName}</span>
+        <span className={`pi-tool-call-status ${status.dotClass}`}>
+          {toolCall.isExecuting && <span className="pi-agent-spinner" />}
+          {status.label}
+        </span>
+      </div>
+
+      {/* Command block — always visible, full content, highlighted */}
+      {command && (
+        <div className="pi-tool-call-bash-command">
+          <pre className="pi-tool-call-bash-command-code">
+            <span className="pi-tool-call-bash-prompt">$</span> {command}
+          </pre>
+        </div>
+      )}
+
+      {/* Output — last 5 lines, expandable */}
+      {(output || toolCall.isExecuting) && (
+        <div className="pi-tool-call-bash-output-section">
+          {hasMoreOutput && !isOutputExpanded && (
+            <button
+              className="pi-tool-call-diff-toggle"
+              onClick={() => setIsOutputExpanded(true)}
+            >
+              Show {outputLines.length - MAX_BASH_OUTPUT_LINES} more lines above
+            </button>
+          )}
+          <pre
+            ref={outputRef}
+            className="pi-tool-call-bash-output"
+          >
+            {toolCall.isExecuting && !output ? "(waiting...)" : visibleOutputLines.join("\n")}
+          </pre>
+          {isOutputExpanded && hasMoreOutput && (
+            <button
+              className="pi-tool-call-diff-toggle"
+              onClick={() => setIsOutputExpanded(false)}
+            >
+              Show less
+            </button>
+          )}
+        </div>
+      )}
+
+      {toolCall.error && (
+        <div className="pi-tool-call-body">
+          <div className="pi-tool-call-section">
+            <div className="pi-tool-call-section-label pi-tool-call-error-label">Error</div>
+            <pre className="pi-tool-call-output pi-tool-call-error-output">{toolCall.error}</pre>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+});
+BashToolCall.displayName = "BashToolCall";
+
+// ─── Default (Generic) Tool Call ────────────────────────────────────────
+
+const GenericToolCall: React.FC<{ toolCall: ToolCallInfo }> = memo(({ toolCall }) => {
+  const [isExpanded, setIsExpanded] = useState(false);
+  const status = getStatusStyle(toolCall);
+  const argsDisplay = formatArgsForGeneric(toolCall.toolName, toolCall.args);
+
+  const toggleExpand = useCallback(() => {
+    setIsExpanded((prev) => !prev);
+  }, []);
+
+  return (
+    <div className={`pi-tool-call ${toolCall.error ? "pi-tool-call-error" : ""}`}>
+      <button className="pi-tool-call-header" onClick={toggleExpand} aria-expanded={isExpanded}>
+        <ChevronRightIcon
+          size={12}
+          className={`pi-tool-call-chevron ${isExpanded ? "expanded" : ""}`}
+        />
+        <span className="pi-tool-call-icon">{getToolIcon(toolCall.toolName)}</span>
+        <span className="pi-tool-call-name">{toolCall.displayName}</span>
+        {argsDisplay && (
+          <span className="pi-tool-call-args-brief" title={argsDisplay}>
+            {argsDisplay.length > 50 ? argsDisplay.slice(0, 50) + "..." : argsDisplay}
+          </span>
+        )}
+        <span className={`pi-tool-call-status ${status.dotClass}`}>
+          {toolCall.isExecuting && <span className="pi-agent-spinner" />}
+          {status.label}
+        </span>
+      </button>
+
+      {isExpanded && (
+        <div className="pi-tool-call-body">
+          {Object.keys(toolCall.args).length > 0 && (
+            <div className="pi-tool-call-section">
+              <div className="pi-tool-call-section-label">Arguments</div>
+              <pre className="pi-tool-call-code">{JSON.stringify(toolCall.args, null, 2)}</pre>
+            </div>
+          )}
+          {toolCall.result && (
+            <div className="pi-tool-call-section">
+              <div className="pi-tool-call-section-label">Result</div>
+              <pre className="pi-tool-call-output">{toolCall.result}</pre>
+            </div>
+          )}
+          {toolCall.error && (
+            <div className="pi-tool-call-section">
+              <div className="pi-tool-call-section-label pi-tool-call-error-label">Error</div>
+              <pre className="pi-tool-call-output pi-tool-call-error-output">{toolCall.error}</pre>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+});
+GenericToolCall.displayName = "GenericToolCall";
+
+function formatArgsForGeneric(toolName: string, args: Record<string, unknown>): string {
   switch (toolName) {
-    case "bash":
-      return (args.command as string) || "";
     case "read":
-    case "write":
-    case "edit":
       return (args.path as string) || "";
     case "vault_search":
       return (args.query as string) || "";
@@ -204,195 +789,16 @@ function formatArgs(toolName: string, args: Record<string, unknown>): string {
   }
 }
 
-// ─── Single Tool Call Banner ────────────────────────────────────────────
-
-interface SingleToolCallProps {
-  toolCall: ToolCallInfo;
-}
-
-/** Max visible diff lines before folding */
-const MAX_INLINE_DIFF_LINES = 4;
-
-const SingleToolCall: React.FC<SingleToolCallProps> = memo(({ toolCall }) => {
-  const [isExpanded, setIsExpanded] = useState(false);
-  const [isDiffExpanded, setIsDiffExpanded] = useState(false);
-  const outputRef = useRef<HTMLPreElement>(null);
-  const status = getStatusStyle(toolCall);
-  const argsDisplay = formatArgs(toolCall.toolName, toolCall.args);
-
-  const toggleExpand = useCallback(() => {
-    setIsExpanded((prev) => !prev);
-  }, []);
-
-  // Auto-scroll output when streaming
-  useEffect(() => {
-    if (isExpanded && outputRef.current && toolCall.isExecuting) {
-      outputRef.current.scrollTop = outputRef.current.scrollHeight;
-    }
-  }, [toolCall.result, isExpanded, toolCall.isExecuting]);
-
-  // Determine if this is an edit with diff that should be shown inline
-  const isEditWithDiff =
-    toolCall.toolName === "edit" &&
-    !toolCall.isExecuting &&
-    toolCall.result &&
-    hasDiffContent(toolCall.result);
-
-  const diffLines = isEditWithDiff ? getDiffChangeLines(toolCall.result!) : [];
-  const hasMoreLines = diffLines.length > MAX_INLINE_DIFF_LINES;
-  const visibleDiffLines = isDiffExpanded
-    ? diffLines
-    : diffLines.slice(0, MAX_INLINE_DIFF_LINES);
-
-  return (
-    <div className={`pi-tool-call ${toolCall.error ? "pi-tool-call-error" : ""}`}>
-      {/* Header row */}
-      <button
-        className="pi-tool-call-header"
-        onClick={toggleExpand}
-        aria-expanded={isExpanded}
-      >
-        <ChevronRightIcon
-          size={12}
-          className={`pi-tool-call-chevron ${isExpanded ? "expanded" : ""}`}
-        />
-
-        <span className="pi-tool-call-icon">{getToolIcon(toolCall.toolName)}</span>
-
-        <span className="pi-tool-call-name">
-          {toolCall.displayName}
-        </span>
-
-        {/* Brief args summary */}
-        {argsDisplay && (
-          <span className="pi-tool-call-args-brief" title={argsDisplay}>
-            {argsDisplay.length > 50 ? argsDisplay.slice(0, 50) + "..." : argsDisplay}
-          </span>
-        )}
-
-        {/* Status */}
-        <span className={`pi-tool-call-status ${status.dotClass}`}>
-          {toolCall.isExecuting && <span className="pi-agent-spinner" />}
-          {status.label}
-        </span>
-      </button>
-
-      {/* Inline diff preview for edit operations (always visible when done) */}
-      {isEditWithDiff && diffLines.length > 0 && (
-        <div className="pi-tool-call-inline-diff">
-          <pre className="pi-tool-call-diff pi-tool-call-inline-diff-content">
-            {visibleDiffLines.map((line, i) => (
-              <span
-                key={i}
-                className={
-                  line.startsWith("-") ? "pi-diff-removed" :
-                  line.startsWith("+") ? "pi-diff-added" : ""
-                }
-              >
-                {line}
-                {i < visibleDiffLines.length - 1 ? "\n" : ""}
-              </span>
-            ))}
-          </pre>
-          {hasMoreLines && !isDiffExpanded && (
-            <button
-              className="pi-tool-call-diff-toggle"
-              onClick={(e) => {
-                e.stopPropagation();
-                setIsDiffExpanded(true);
-              }}
-            >
-              Show {diffLines.length - MAX_INLINE_DIFF_LINES} more lines
-            </button>
-          )}
-          {isDiffExpanded && hasMoreLines && (
-            <button
-              className="pi-tool-call-diff-toggle"
-              onClick={(e) => {
-                e.stopPropagation();
-                setIsDiffExpanded(false);
-              }}
-            >
-              Show less
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Expanded content */}
-      {isExpanded && (
-        <div className="pi-tool-call-body">
-          {/* Full arguments */}
-          {toolCall.toolName === "bash" && !!toolCall.args.command && (
-            <div className="pi-tool-call-section">
-              <div className="pi-tool-call-section-label">Command</div>
-              <pre className="pi-tool-call-code">{String(toolCall.args.command)}</pre>
-            </div>
-          )}
-
-          {toolCall.toolName !== "bash" && Object.keys(toolCall.args).length > 0 && (
-            <div className="pi-tool-call-section">
-              <div className="pi-tool-call-section-label">Arguments</div>
-              <pre className="pi-tool-call-code">
-                {JSON.stringify(toolCall.args, null, 2)}
-              </pre>
-            </div>
-          )}
-
-          {/* Output / Result (skip inline diff for edit since we show it above) */}
-          {(toolCall.result || toolCall.isExecuting) && !isEditWithDiff && (
-            <div className="pi-tool-call-section">
-              <div className="pi-tool-call-section-label">
-                {toolCall.isExecuting ? "Output (streaming)" : "Result"}
-              </div>
-              <pre ref={outputRef} className="pi-tool-call-output">
-                {toolCall.result || "(waiting...)"}
-              </pre>
-            </div>
-          )}
-
-          {/* For edits, show the full raw result in expanded view */}
-          {isExpanded && isEditWithDiff && (
-            <div className="pi-tool-call-section">
-              <div className="pi-tool-call-section-label">Full Diff</div>
-              <pre ref={outputRef} className="pi-tool-call-output pi-tool-call-diff">
-                {renderDiffContent(toolCall.result!)}
-              </pre>
-            </div>
-          )}
-
-          {/* Error */}
-          {toolCall.error && (
-            <div className="pi-tool-call-section">
-              <div className="pi-tool-call-section-label pi-tool-call-error-label">
-                Error
-              </div>
-              <pre className="pi-tool-call-output pi-tool-call-error-output">
-                {toolCall.error}
-              </pre>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
-});
-
-SingleToolCall.displayName = "SingleToolCall";
-
 // ─── Diff helpers ───────────────────────────────────────────────────────
 
-/** Check if the result text contains diff content */
 function hasDiffContent(text: string): boolean {
   return text.includes("--- a/") && text.includes("+++ b/");
 }
 
-/** Extract only the actual changed lines (+/-) from a diff, for inline preview */
 function getDiffChangeLines(text: string): string[] {
   return text
     .split("\n")
     .filter((line) => {
-      // Keep only actual change lines (not headers/hunk markers)
       if (line.startsWith("---") || line.startsWith("+++")) return false;
       if (line.startsWith("@@")) return false;
       if (line.startsWith("-") || line.startsWith("+")) return true;
@@ -400,43 +806,48 @@ function getDiffChangeLines(text: string): string[] {
     });
 }
 
-/** Render diff content with line-level coloring using React elements */
-function renderDiffContent(text: string): React.ReactNode {
-  const lines = text.split("\n");
-  return lines.map((line, i) => {
-    let className = "";
-    if (line.startsWith("---") || line.startsWith("+++")) {
-      className = "pi-diff-header";
-    } else if (line.startsWith("@@")) {
-      className = "pi-diff-hunk";
-    } else if (line.startsWith("-")) {
-      className = "pi-diff-removed";
-    } else if (line.startsWith("+")) {
-      className = "pi-diff-added";
-    }
-    return (
-      <span key={i} className={className}>
-        {line}
-        {i < lines.length - 1 ? "\n" : ""}
-      </span>
-    );
-  });
+// ─── SingleToolCall — routes to the correct sub-component ───────────────
+
+interface SingleToolCallProps {
+  toolCall: ToolCallInfo;
+  app?: App;
 }
+
+const SingleToolCall: React.FC<SingleToolCallProps> = memo(({ toolCall, app }) => {
+  switch (toolCall.toolName) {
+    case "write":
+      return <WriteToolCall toolCall={toolCall} app={app} />;
+    case "edit":
+      return <EditToolCall toolCall={toolCall} app={app} />;
+    case "read":
+      return <ReadToolCall toolCall={toolCall} app={app} />;
+    case "bash":
+      return <BashToolCall toolCall={toolCall} />;
+    case "vault_search":
+      return <VaultSearchToolCall toolCall={toolCall} />;
+    case "vault_info":
+      return <VaultInfoToolCall toolCall={toolCall} />;
+    default:
+      return <GenericToolCall toolCall={toolCall} />;
+  }
+});
+SingleToolCall.displayName = "SingleToolCall";
 
 // ─── ToolCallBanner (main export) ───────────────────────────────────────
 
 interface ToolCallBannerProps {
   toolCalls: ToolCallInfo[];
+  app?: App;
 }
 
 export const ToolCallBanner: React.FC<ToolCallBannerProps> = memo(
-  ({ toolCalls }) => {
+  ({ toolCalls, app }) => {
     if (!toolCalls || toolCalls.length === 0) return null;
 
     return (
       <div className="pi-tool-calls">
         {toolCalls.map((tc) => (
-          <SingleToolCall key={tc.id} toolCall={tc} />
+          <SingleToolCall key={tc.id} toolCall={tc} app={app} />
         ))}
       </div>
     );

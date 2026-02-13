@@ -1287,6 +1287,157 @@
   border-radius: 2px;
 }
 
+/* ─── Write File Content Preview ─────────────────────────────────────── */
+
+.pi-tool-call-inline-preview {
+  border-top: 1px solid var(--background-modifier-border);
+  background-color: var(--background-primary);
+}
+
+.pi-tool-call-preview-code {
+  margin: 0;
+  padding: 6px 10px;
+  font-family: var(--font-monospace);
+  font-size: var(--font-smaller);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-all;
+  color: var(--text-normal);
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+/* Read file formatted display */
+.pi-tool-call-read-line {
+  display: block;
+}
+
+.pi-tool-call-read-linenum {
+  display: inline-block;
+  min-width: 2em;
+  text-align: right;
+  color: var(--text-faint);
+  padding-right: 6px;
+  margin-right: 4px;
+  user-select: none;
+  -webkit-user-select: none;
+  opacity: 0.6;
+  font-size: 0.9em;
+}
+
+.pi-tool-call-read-notice {
+  padding: 2px 10px 4px;
+  font-size: var(--font-smallest);
+  color: var(--text-faint);
+  font-style: italic;
+}
+
+/* Vault Search Results */
+.pi-tool-call-search-results {
+  border-top: 1px solid var(--background-modifier-border);
+  background-color: var(--background-primary);
+  padding: 0;
+}
+
+.pi-tool-call-search-summary {
+  padding: 6px 10px 4px;
+  font-size: var(--font-smallest);
+  color: var(--text-faint);
+}
+
+.pi-tool-call-search-item {
+  padding: 4px 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--background-modifier-border) 50%, transparent);
+}
+
+.pi-tool-call-search-item:last-of-type {
+  border-bottom: none;
+}
+
+.pi-tool-call-search-path {
+  font-size: var(--font-ui-smaller);
+  font-weight: 500;
+  color: var(--text-accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pi-tool-call-search-tags {
+  font-size: var(--font-smallest);
+  color: var(--interactive-accent);
+  opacity: 0.8;
+  margin-top: 1px;
+}
+
+.pi-tool-call-search-snippet {
+  font-size: var(--font-smallest);
+  color: var(--text-muted);
+  margin-top: 2px;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ─── Bash Tool Call ─────────────────────────────────────────────────── */
+
+.pi-tool-call-header-static {
+  cursor: default;
+}
+
+.pi-tool-call-bash-command {
+  border-top: 1px solid var(--background-modifier-border);
+  background-color: var(--background-primary-alt);
+}
+
+.pi-tool-call-bash-command-code {
+  margin: 0;
+  padding: 8px 10px;
+  font-family: var(--font-monospace);
+  font-size: var(--font-smaller);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
+  color: var(--text-normal);
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  font-weight: 500;
+}
+
+.pi-tool-call-bash-prompt {
+  color: var(--text-accent);
+  font-weight: 600;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.pi-tool-call-bash-output-section {
+  border-top: 1px solid var(--background-modifier-border);
+  background-color: var(--background-primary);
+}
+
+.pi-tool-call-bash-output {
+  margin: 0;
+  padding: 6px 10px;
+  font-family: var(--font-monospace);
+  font-size: var(--font-smaller);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
+  color: var(--text-muted);
+  max-height: 200px;
+  overflow-y: auto;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+/* ─── Toggle Button ──────────────────────────────────────────────────── */
+
 .pi-tool-call-diff-toggle {
   display: block;
   width: 100%;

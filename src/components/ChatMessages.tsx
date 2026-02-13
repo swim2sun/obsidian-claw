@@ -245,7 +245,7 @@ const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
     >
       {/* Tool calls banner (before text content) */}
       {message.toolCalls && message.toolCalls.length > 0 && (
-        <ToolCallBanner toolCalls={message.toolCalls} />
+        <ToolCallBanner toolCalls={message.toolCalls} app={app} />
       )}
 
       {/* Message content — or edit mode */}
