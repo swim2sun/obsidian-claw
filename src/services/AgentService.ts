@@ -14,6 +14,7 @@ import { App, Platform } from "obsidian";
 import type { ClawSettings, AntigravityCredentials } from "@/types";
 import type { ToolDefinition, ToolResult } from "@/tools/types";
 import { createTools, type CreateToolsOptions } from "@/tools/index";
+import type { DatabaseService } from "@/services/DatabaseService";
 import { LLMService } from "@/services/LLMService";
 import { showBashConfirmation } from "@/components/BashConfirmModal";
 import { showEditConfirmation, type EditConfirmInfo } from "@/components/EditConfirmModal";
@@ -54,6 +55,7 @@ export class AgentService {
   private listener: AgentEventListener;
   private skills: Skill[];
   private compactionSummary?: string;
+  private db?: DatabaseService | null;
 
   constructor(
     settings: ClawSettings,
@@ -61,13 +63,15 @@ export class AgentService {
     listener: AgentEventListener,
     skills: Skill[] = [],
     onCredentialsUpdated?: (credentials: AntigravityCredentials) => void,
-    compactionSummary?: string
+    compactionSummary?: string,
+    db?: DatabaseService | null
   ) {
     this.settings = settings;
     this.app = app;
     this.listener = listener;
     this.skills = skills;
     this.compactionSummary = compactionSummary;
+    this.db = db;
     this.llmService = new LLMService(settings, onCredentialsUpdated);
     this.initTools();
   }
@@ -81,6 +85,7 @@ export class AgentService {
       cwd: vaultPath,
       settings: this.settings,
       app: this.app,
+      db: this.db,
       requestBashConfirmation: (command: string) => this.requestBashConfirmation(command),
       requestEditConfirmation: (info) => this.requestEditConfirmation(info),
       requestWriteConfirmation: (info) => this.requestWriteConfirmation(info),

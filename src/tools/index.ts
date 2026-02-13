@@ -11,7 +11,9 @@ import { createEditTool, type EditToolOptions } from "./editTool";
 import { createBashTool, type BashToolOptions } from "./bashTool";
 import { createVaultSearchTool } from "./vaultSearchTool";
 import { createVaultInfoTool } from "./vaultInfoTool";
+import { createAnalyticsTool } from "./analyticsTool";
 import type { ClawSettings } from "@/types";
+import type { DatabaseService } from "@/services/DatabaseService";
 
 export { type ToolDefinition, type ToolCall, type ToolCallStatus, type ToolResult } from "./types";
 
@@ -19,6 +21,8 @@ export interface CreateToolsOptions {
   cwd: string;
   settings: ClawSettings;
   app: App;
+  /** SQLite database service for analytics queries */
+  db?: DatabaseService | null;
   /** Hook called to request user confirmation for bash commands */
   requestBashConfirmation?: (command: string) => Promise<boolean>;
   /** Hook called to request user confirmation for file edits (diff preview) */
@@ -85,6 +89,11 @@ export function createTools(options: CreateToolsOptions): ToolDefinition[] {
   }
   if (enabled.has("vault_info")) {
     tools.push(createVaultInfoTool(app));
+  }
+
+  // Analytics tool — query the Claw SQLite database (always available if db exists)
+  if (options.db) {
+    tools.push(createAnalyticsTool(options.db));
   }
 
   return tools;

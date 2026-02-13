@@ -727,6 +727,92 @@ tags: [review, weekly]
 - Link back to specific daily notes for detail
 - Keep the review actionable — end with clear next steps`,
   },
+  {
+    name: "analytics",
+    description:
+      "Query and analyze the user's note viewing habits, TODO completion stats, and activity patterns using the analytics database.",
+    body: `# Analytics & Activity Insights
+
+Use the \`query_analytics\` tool to answer questions about the user's Obsidian usage patterns. The tool accepts SQL SELECT queries (parameter name: \`query\`) against the Claw analytics database.
+
+## Common Queries
+
+### Note Viewing
+
+**Recently viewed notes:**
+\`\`\`sql
+SELECT path, datetime(opened_at/1000, 'unixepoch', 'localtime') as opened,
+       COALESCE(duration_ms/1000, 0) as seconds
+FROM note_views ORDER BY opened_at DESC LIMIT 10
+\`\`\`
+
+**Most viewed notes (last 7 days):**
+\`\`\`sql
+SELECT path, COUNT(*) as views, SUM(COALESCE(duration_ms,0))/1000 as total_seconds
+FROM note_views WHERE opened_at > (strftime('%s','now','-7 days')*1000)
+GROUP BY path ORDER BY views DESC LIMIT 10
+\`\`\`
+
+**Notes not viewed in 30+ days (stale notes):**
+\`\`\`sql
+SELECT path, datetime(MAX(opened_at)/1000, 'unixepoch', 'localtime') as last_viewed
+FROM note_views GROUP BY path
+HAVING MAX(opened_at) < (strftime('%s','now','-30 days')*1000)
+ORDER BY last_viewed ASC LIMIT 20
+\`\`\`
+
+**Daily activity pattern (views per hour):**
+\`\`\`sql
+SELECT strftime('%H', opened_at/1000, 'unixepoch', 'localtime') as hour,
+       COUNT(*) as views
+FROM note_views GROUP BY hour ORDER BY hour
+\`\`\`
+
+### TODO Tracking
+
+**Today's completed TODOs:**
+\`\`\`sql
+SELECT path, task_text, datetime(timestamp/1000, 'unixepoch', 'localtime') as completed_at
+FROM task_events WHERE event_type = 'completed'
+  AND timestamp > (strftime('%s','now','start of day','localtime')*1000)
+ORDER BY timestamp DESC
+\`\`\`
+
+**This week's TODO stats:**
+\`\`\`sql
+SELECT event_type, COUNT(*) as count
+FROM task_events WHERE timestamp > (strftime('%s','now','-7 days')*1000)
+GROUP BY event_type
+\`\`\`
+
+**Completion rate trend (last 7 days):**
+\`\`\`sql
+SELECT strftime('%Y-%m-%d', timestamp/1000, 'unixepoch', 'localtime') as day,
+       SUM(CASE WHEN event_type='completed' THEN 1 ELSE 0 END) as completed,
+       SUM(CASE WHEN event_type='created' THEN 1 ELSE 0 END) as created
+FROM task_events WHERE timestamp > (strftime('%s','now','-7 days')*1000)
+GROUP BY day ORDER BY day
+\`\`\`
+
+### General Activity
+
+**Activity overview (events per day):**
+\`\`\`sql
+SELECT strftime('%Y-%m-%d', timestamp/1000, 'unixepoch', 'localtime') as day,
+       type, COUNT(*) as count
+FROM events WHERE timestamp > (strftime('%s','now','-7 days')*1000)
+GROUP BY day, type ORDER BY day DESC
+\`\`\`
+
+## Guidelines
+
+- Always use \`datetime(timestamp/1000, 'unixepoch', 'localtime')\` to display human-readable timestamps
+- Use \`strftime('%s','now','-N days')*1000\` for date arithmetic (timestamps are in milliseconds)
+- Present results in a clear, human-friendly format — not raw SQL output
+- Proactively offer insights (e.g., "You've been focusing heavily on project X this week")
+- When asked about productivity, combine note_views and task_events data
+- For "what did I do today/this week" questions, query both tables and synthesize`,
+  },
 ];
 
 /**

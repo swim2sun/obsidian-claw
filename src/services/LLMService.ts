@@ -91,6 +91,7 @@ interface CloudCodeAssistRequest {
       temperature?: number;
       thinkingConfig?: {
         thinkingBudget?: number;
+        thinkingLevel?: string;
         includeThoughts?: boolean;
       };
     };
@@ -309,19 +310,45 @@ export class LLMService {
     ];
 
     // Tool declarations
+    // Gemini native models use `parametersJsonSchema`, Claude-on-Antigravity uses `parameters`
+    // Ref: pi-mono/packages/ai/src/providers/google-shared.ts convertTools()
+    const isClaude = model.toLowerCase().startsWith("claude-");
     const geminiTools = tools.length > 0
       ? [{ functionDeclarations: tools.map((t) => ({
           name: t.name,
           description: t.description,
-          parameters: t.parameters,
+          ...(isClaude
+            ? { parameters: t.parameters }
+            : { parametersJsonSchema: t.parameters }),
         })) }]
       : undefined;
 
-    // Enable thinking for Gemini 3 models
+    // Enable thinking for Gemini models with reasoning support
+    // Gemini 3 models use thinkingLevel (string enum), older models use thinkingBudget (number)
+    // Ref: pi-mono/packages/ai/src/providers/google-gemini-cli.ts
     const isGemini3 = model.toLowerCase().includes("gemini-3");
-    const thinkingConfig = isGemini3
-      ? { thinkingBudget: -1, includeThoughts: true } // -1 = dynamic budget
-      : undefined;
+    const isGemini2_5 = model.toLowerCase().includes("gemini-2.5");
+
+    let thinkingConfig: { thinkingBudget?: number; thinkingLevel?: string; includeThoughts?: boolean } | undefined;
+    if (isGemini3) {
+      // Gemini 3: use thinkingLevel enum
+      // Pro models: "LOW" or "HIGH" only
+      // Flash models: "MINIMAL", "LOW", "MEDIUM", "HIGH"
+      let thinkingLevel: string;
+      if (model.includes("pro-high")) {
+        thinkingLevel = "HIGH";
+      } else if (model.includes("pro-low")) {
+        thinkingLevel = "LOW";
+      } else if (model.includes("flash")) {
+        thinkingLevel = "MEDIUM"; // Default for flash
+      } else {
+        thinkingLevel = "HIGH"; // Fallback
+      }
+      thinkingConfig = { thinkingLevel, includeThoughts: true };
+    } else if (isGemini2_5) {
+      // Gemini 2.5: use thinkingBudget (token count), -1 = dynamic
+      thinkingConfig = { thinkingBudget: -1, includeThoughts: true };
+    }
 
     const requestBody: CloudCodeAssistRequest = {
       project: credentials.projectId,
@@ -333,7 +360,9 @@ export class LLMService {
           parts: systemParts,
         },
         generationConfig: {
-          maxOutputTokens: 65536,
+          // Only set maxOutputTokens for non-thinking models
+          // Gemini 3 thinking models handle token limits internally
+          ...(!isGemini3 && { maxOutputTokens: 65536 }),
           ...(thinkingConfig && { thinkingConfig }),
         },
         ...(geminiTools && { tools: geminiTools }),
@@ -343,6 +372,17 @@ export class LLMService {
       requestId: `agent-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`,
     };
 
+    // Debug: log full request body (truncate contents for readability)
+    const debugBody = {
+      ...requestBody,
+      request: {
+        ...requestBody.request,
+        contents: `[${requestBody.request.contents.length} messages]`,
+        systemInstruction: `[${requestBody.request.systemInstruction?.parts?.length ?? 0} parts]`,
+      },
+    };
+    console.log("[LLMService] Full request body:", JSON.stringify(debugBody, null, 2));
+
     const requestHeaders: Record<string, string> = {
       Authorization: `Bearer ${credentials.accessToken}`,
       "Content-Type": "application/json",
@@ -350,18 +390,26 @@ export class LLMService {
       ...getAntigravityHeaders(),
     };
 
-    // Try endpoints with fallback
+    // Retry logic — based on pi-mono/packages/ai/src/providers/google-gemini-cli.ts
+    const MAX_RETRIES = 3;
+    const BASE_DELAY_MS = 1000;
+    const MAX_RETRY_DELAY_MS = 60_000; // Don't wait more than 60s
+
+    const requestBodyJson = JSON.stringify(requestBody);
     let lastError: Error | undefined;
 
-    for (const endpoint of ANTIGRAVITY_ENDPOINTS) {
+    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
       if (signal?.aborted) throw new Error("Request was aborted");
 
+      // Rotate through endpoints on retries
+      const endpoint = ANTIGRAVITY_ENDPOINTS[Math.min(attempt, ANTIGRAVITY_ENDPOINTS.length - 1)];
+      const url = `${endpoint}/v1internal:streamGenerateContent?alt=sse`;
+
       try {
-        const url = `${endpoint}/v1internal:streamGenerateContent?alt=sse`;
         const result = await this.streamGeminiSSE(
           url,
           requestHeaders,
-          JSON.stringify(requestBody),
+          requestBodyJson,
           model,
           callbacks,
           signal
@@ -372,12 +420,46 @@ export class LLMService {
           throw error;
         }
         lastError = error;
-        if (error.statusCode === 429 || (error.statusCode && error.statusCode >= 500)) {
+        const statusCode = error.statusCode as number | undefined;
+
+        // Check if retryable (429, 5xx)
+        const isRetryable = statusCode === 429 || (statusCode !== undefined && statusCode >= 500);
+
+        if (isRetryable && attempt < MAX_RETRIES) {
+          // Extract retry delay from error body (e.g., "retryDelay": "45s")
+          const errorText = error.errorBody || error.message || "";
+          const retryDelayMatch = errorText.match(/"retryDelay":\s*"([0-9.]+)(ms|s)"/i);
+          let delayMs = BASE_DELAY_MS * 2 ** attempt; // Exponential backoff default
+
+          if (retryDelayMatch?.[1]) {
+            const value = parseFloat(retryDelayMatch[1]);
+            if (!Number.isNaN(value) && value > 0) {
+              delayMs = retryDelayMatch[2].toLowerCase() === "ms" ? value : value * 1000;
+            }
+          }
+
+          // Cap delay to MAX_RETRY_DELAY_MS
+          if (delayMs > MAX_RETRY_DELAY_MS) {
+            console.warn(`[LLMService] Server requested ${Math.ceil(delayMs / 1000)}s delay, exceeds max ${MAX_RETRY_DELAY_MS / 1000}s. Throwing.`);
+            throw error;
+          }
+
+          console.log(`[LLMService] Retryable error (${statusCode}), attempt ${attempt + 1}/${MAX_RETRIES}, waiting ${Math.ceil(delayMs / 1000)}s...`);
+          await new Promise<void>((resolve, reject) => {
+            const timer = setTimeout(resolve, delayMs);
+            if (signal) {
+              const onAbort = () => {
+                clearTimeout(timer);
+                reject(new Error("Request was aborted"));
+              };
+              signal.addEventListener("abort", onAbort, { once: true });
+            }
+          });
           continue;
         }
-        if (error.statusCode && error.statusCode >= 400) {
-          throw error;
-        }
+
+        // Not retryable — throw immediately
+        throw error;
       }
     }
 
@@ -675,17 +757,25 @@ export class LLMService {
               errorBody += chunk.toString();
             });
             res.on("end", () => {
+              // Log the full error body for debugging
+              console.error(`[LLMService] API error (${statusCode}):`, errorBody);
+
               let message = errorBody;
               try {
-                const parsed = JSON.parse(errorBody) as { error?: { message?: string } };
+                const parsed = JSON.parse(errorBody) as { error?: { message?: string; details?: unknown } };
                 if (parsed.error?.message) {
                   message = parsed.error.message;
+                  if (parsed.error.details) {
+                    console.error("[LLMService] Error details:", JSON.stringify(parsed.error.details, null, 2));
+                  }
                 }
               } catch {
                 // Not JSON
               }
+              // Include full errorBody in error message so retry logic can parse retryDelay
               const err = new Error(`Cloud Code Assist API error (${statusCode}): ${message}`);
               (err as any).statusCode = statusCode;
+              (err as any).errorBody = errorBody;
               reject(err);
             });
             return;

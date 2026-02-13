@@ -5,6 +5,9 @@ import { ClawSettingTab } from "@/settings/SettingsTab";
 import { DEFAULT_SETTINGS, type ClawSettings } from "@/types";
 import type { Skill, SkillDiagnostic } from "@/skills/types";
 import { loadSkills, installDefaultSkills, createSkillTemplate, SKILLS_DIR } from "@/skills/SkillsLoader";
+import { DatabaseService } from "@/services/DatabaseService";
+import { NoteTracker } from "@/services/NoteTracker";
+import { TaskTracker } from "@/services/TaskTracker";
 
 export default class ClawPlugin extends Plugin {
   settings: ClawSettings = DEFAULT_SETTINGS;
@@ -14,9 +17,19 @@ export default class ClawPlugin extends Plugin {
   /** Diagnostics from last skill load */
   skillDiagnostics: SkillDiagnostic[] = [];
 
+  /** SQLite database for analytics and event tracking */
+  db: DatabaseService | null = null;
+  /** Note view tracker */
+  noteTracker: NoteTracker | null = null;
+  /** Task completion tracker */
+  taskTracker: TaskTracker | null = null;
+
   async onload() {
     // Load settings
     await this.loadSettings();
+
+    // Initialize SQLite database and trackers
+    await this.initDatabase();
 
     // Install default skills on first run (creates .claw/skills/ with bundled skills)
     this.ensureDefaultSkills();
@@ -228,8 +241,39 @@ export default class ClawPlugin extends Plugin {
   }
 
   async onunload() {
+    // Stop trackers
+    this.noteTracker?.stop();
+    this.taskTracker?.stop();
+
+    // Close database (saves to disk)
+    this.db?.close();
+
     // Clean up views
     this.app.workspace.detachLeavesOfType(CHAT_VIEWTYPE);
+  }
+
+  /**
+   * Initialize SQLite database, NoteTracker, and TaskTracker.
+   */
+  private async initDatabase(): Promise<void> {
+    try {
+      this.db = new DatabaseService(this.app);
+      await this.db.init();
+
+      this.noteTracker = new NoteTracker(this.app, this.db);
+      this.noteTracker.start();
+
+      this.taskTracker = new TaskTracker(this.app, this.db);
+      this.taskTracker.start();
+
+      // Record plugin load event
+      this.db.recordEvent("plugin-load");
+
+      console.log("[Claw] Database and trackers initialized");
+    } catch (err) {
+      console.error("[Claw] Failed to initialize database:", err);
+      new Notice("Claw: Failed to initialize analytics database. Tracking will be disabled.");
+    }
   }
 
   /**

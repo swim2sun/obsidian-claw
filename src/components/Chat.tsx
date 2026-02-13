@@ -204,7 +204,8 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
           plugin.settings.antigravityCredentials = updatedCredentials;
           await plugin.saveSettings();
         },
-        compactionSummaryRef.current
+        compactionSummaryRef.current,
+        plugin.db
       );
       agentRef.current = agent;
 
