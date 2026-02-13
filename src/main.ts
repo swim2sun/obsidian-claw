@@ -832,13 +832,14 @@ class AskAboutSelectionModal extends Modal {
     contentEl.createEl("h2", { text: "Ask Pi Agent" });
 
     // Show truncated selection preview
-    const preview = this.selection.length > 200
-      ? this.selection.slice(0, 200) + "..."
-      : this.selection;
-    const previewEl = contentEl.createEl("div", {
-      cls: "pi-confirm-command",
-    });
-    previewEl.createEl("code", { text: preview });
+    const selStr = String(this.selection || "");
+    const preview = selStr.length > 200
+      ? selStr.slice(0, 200) + "..."
+      : selStr;
+    const previewEl = contentEl.createEl("div");
+    previewEl.addClass("pi-confirm-command");
+    const codeEl = previewEl.createEl("code");
+    codeEl.textContent = preview;
     previewEl.style.maxHeight = "120px";
     previewEl.style.overflow = "auto";
     previewEl.style.whiteSpace = "pre-wrap";
@@ -873,7 +874,8 @@ class AskAboutSelectionModal extends Modal {
       return;
     }
 
-    const fullText = `${prompt}\n\n\`\`\`\n${this.selection}\n\`\`\``;
+    const selStr = String(this.selection || "");
+    const fullText = `${prompt}\n\n\`\`\`\n${selStr}\n\`\`\``;
 
     this.plugin.activateView().then(() => {
       setTimeout(() => {
