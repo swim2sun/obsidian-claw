@@ -44,9 +44,23 @@ export class DatabaseService {
     const dbPath = this.getDbPath();
     const dirPath = path.dirname(dbPath);
 
-    // Ensure .claw/ directory exists
+    // Ensure plugin directory exists
     if (!fs.existsSync(dirPath)) {
       fs.mkdirSync(dirPath, { recursive: true });
+    }
+
+    // Migrate from old location (.claw/claw.db) to new (plugin dir) if needed
+    if (!fs.existsSync(dbPath)) {
+      const oldPath = this.getOldDbPath();
+      if (fs.existsSync(oldPath)) {
+        try {
+          fs.copyFileSync(oldPath, dbPath);
+          fs.unlinkSync(oldPath); // Remove old file
+          console.log("[Claw DB] Migrated database from", oldPath, "to", dbPath);
+        } catch (err) {
+          console.warn("[Claw DB] Failed to migrate database:", err);
+        }
+      }
     }
 
     // Load existing DB or create new
@@ -384,6 +398,14 @@ export class DatabaseService {
   }
 
   private getDbPath(): string {
+    // Store in plugin directory (local, not synced) instead of .claw/ (synced)
+    return path.join(this.getPluginDir(), DB_FILENAME);
+  }
+
+  /**
+   * Get the old database path (for migration from .claw/ to plugin dir).
+   */
+  private getOldDbPath(): string {
     return path.join(this.getVaultPath(), CLAW_DATA_DIR, DB_FILENAME);
   }
 

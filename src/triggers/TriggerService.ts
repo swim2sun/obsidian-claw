@@ -77,12 +77,19 @@ export class TriggerService {
 
   /**
    * Initialize the trigger service: load triggers, subscribe to events, start timers.
+   * Only starts execution if `enableTriggersOnThisDevice` is true.
    */
   async start(): Promise<void> {
     await this.store.load();
     const triggers = this.store.getAll();
 
     console.log(`[TriggerService] Loaded ${triggers.length} trigger(s)`);
+
+    // Check if triggers should run on this device
+    if (!this.settings.enableTriggersOnThisDevice) {
+      console.log("[TriggerService] Trigger execution disabled on this device. Enable in Settings → Triggers.");
+      return;
+    }
 
     // Reset daily counter if needed
     this.resetDailyCountIfNeeded();
