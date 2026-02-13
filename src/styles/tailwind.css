@@ -1447,6 +1447,7 @@
   background: none;
   border: none;
   border-top: 1px solid var(--background-modifier-border);
+  border-radius: 0;
   cursor: pointer;
   text-align: center;
   transition: color 0.15s, background-color 0.15s;
