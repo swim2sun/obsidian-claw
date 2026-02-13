@@ -2,6 +2,7 @@
 main.js
 styles.css
 *.js.map
+sql-wasm.wasm
 
 # Dependencies
 node_modules/
