@@ -101,7 +101,9 @@ export type AgentEvent =
   | { type: "tool_output_update"; toolCallId: string; partialOutput: string }
   | { type: "turn_complete"; turnIndex: number }
   | { type: "agent_done"; finalText: string }
-  | { type: "agent_error"; error: string };
+  | { type: "agent_error"; error: string }
+  | { type: "compaction_start"; tokensBefore: number }
+  | { type: "compaction_done"; tokensBefore: number; tokensAfter: number };
 
 // ─── Agent Event Listener ─────────────────────────────────────────────────
 

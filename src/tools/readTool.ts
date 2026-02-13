@@ -9,6 +9,7 @@
  */
 
 import type { ToolDefinition, ToolResult } from "./types";
+import { validatePath } from "@/utils/pathSandbox";
 
 const MAX_LINES = 2000;
 const MAX_BYTES = 30 * 1024; // 30KB
@@ -35,9 +36,12 @@ export function createReadTool(cwd: string): ToolDefinition {
       const offset = params.offset as number | undefined;
       const limit = params.limit as number | undefined;
 
-      const absolutePath = path.isAbsolute(filePath)
-        ? filePath
-        : path.resolve(cwd, filePath);
+      let absolutePath: string;
+      try {
+        absolutePath = validatePath(filePath, cwd);
+      } catch (e: any) {
+        return { content: e.message, isError: true };
+      }
 
       try {
         // Check abort

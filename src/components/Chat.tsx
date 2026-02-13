@@ -15,7 +15,7 @@ import type { Skill } from "@/skills/types";
 import { ChatInput } from "@/components/ChatInput";
 import { ChatMessages } from "@/components/ChatMessages";
 import { ChatControls } from "@/components/ChatControls";
-import { AgentService } from "@/services/AgentService";
+import { AgentService, type AgentResult } from "@/services/AgentService";
 import { SessionStore, type ChatSession, type SessionSummary } from "@/services/SessionStore";
 import type {
   AgentConversationMessage,
@@ -41,6 +41,7 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
 
   // Agent conversation history (internal, includes tool results)
   const conversationRef = useRef<AgentConversationMessage[]>([]);
+  const compactionSummaryRef = useRef<string | undefined>();
   const agentRef = useRef<AgentService | null>(null);
   const agentErrorRef = useRef<string | null>(null);
 
@@ -58,6 +59,7 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
       if (session && session.messages.length > 0) {
         setMessages(session.messages);
         conversationRef.current = session.conversation;
+        compactionSummaryRef.current = session.compactionSummary;
         setCurrentSessionId(session.id);
       }
     }
@@ -74,6 +76,7 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
         if (session) {
           session.messages = msgs;
           session.conversation = conv;
+          session.compactionSummary = compactionSummaryRef.current;
           sessionStore.saveSession(session);
           setSessions(sessionStore.listSessions());
           return;
@@ -82,6 +85,8 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
 
       // Create new session
       const newSession = sessionStore.createSession(msgs, conv);
+      newSession.compactionSummary = compactionSummaryRef.current;
+      sessionStore.saveSession(newSession);
       setCurrentSessionId(newSession.id);
       setSessions(sessionStore.listSessions());
     },
@@ -156,6 +161,12 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
         agentErrorRef.current = event.error;
         console.error("[Chat] Agent error:", event.error);
         break;
+      case "compaction_start":
+        console.log(`[Chat] Compaction starting (${event.tokensBefore} tokens)`);
+        break;
+      case "compaction_done":
+        console.log(`[Chat] Compaction done: ${event.tokensBefore} → ${event.tokensAfter} tokens`);
+        break;
     }
   }, []);
 
@@ -187,20 +198,24 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
         async (updatedCredentials) => {
           plugin.settings.antigravityCredentials = updatedCredentials;
           await plugin.saveSettings();
-        }
+        },
+        compactionSummaryRef.current
       );
       agentRef.current = agent;
 
       try {
-        const updatedConversation = await agent.sendMessage(
+        const result = await agent.sendMessage(
           content.trim(),
           conversationRef.current
         );
-        conversationRef.current = updatedConversation;
+        conversationRef.current = result.conversation;
+        if (result.compactionSummary !== undefined) {
+          compactionSummaryRef.current = result.compactionSummary;
+        }
 
         // Build final assistant message for UI
-        const lastUserIdx = findLastUserMessageIndex(updatedConversation);
-        const newMsgs = lastUserIdx >= 0 ? updatedConversation.slice(lastUserIdx + 1) : [];
+        const lastUserIdx = findLastUserMessageIndex(result.conversation);
+        const newMsgs = lastUserIdx >= 0 ? result.conversation.slice(lastUserIdx + 1) : [];
 
         let finalText = "";
         const allToolCalls: ToolCallInfo[] = [];
@@ -211,7 +226,7 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
             if (msg.toolCalls) {
               for (const tc of msg.toolCalls) {
                 const resultMsg = newMsgs.find(
-                  (m) => m.role === "tool_result" && m.toolCallId === tc.id
+                  (m: AgentConversationMessage) => m.role === "tool_result" && (m as any).toolCallId === tc.id
                 );
                 allToolCalls.push({
                   id: tc.id,
@@ -279,6 +294,7 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
     setCurrentToolCalls([]);
     setIsLoading(false);
     conversationRef.current = [];
+    compactionSummaryRef.current = undefined;
     setCurrentSessionId(undefined);
   }, []);
 
@@ -296,6 +312,7 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
         agentRef.current?.abort();
         setMessages(session.messages);
         conversationRef.current = session.conversation;
+        compactionSummaryRef.current = session.compactionSummary;
         setCurrentSessionId(session.id);
         setCurrentStreamingText("");
         setCurrentToolCalls([]);

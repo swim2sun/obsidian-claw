@@ -27,9 +27,20 @@ import type {
   AgentEventListener,
   LLMResponse,
 } from "@/services/agentTypes";
+import {
+  shouldCompact,
+  compactConversation,
+  estimateConversationTokens,
+} from "@/services/CompactionService";
 
 // Maximum number of agent turns (to prevent infinite loops)
 const MAX_TURNS = 20;
+
+/** Result returned by sendMessage, includes compaction state */
+export interface AgentResult {
+  conversation: AgentConversationMessage[];
+  compactionSummary?: string;
+}
 
 export class AgentService {
   private settings: PiAgentSettings;
@@ -39,18 +50,21 @@ export class AgentService {
   private abortController: AbortController | null = null;
   private listener: AgentEventListener;
   private skills: Skill[];
+  private compactionSummary?: string;
 
   constructor(
     settings: PiAgentSettings,
     app: App,
     listener: AgentEventListener,
     skills: Skill[] = [],
-    onCredentialsUpdated?: (credentials: AntigravityCredentials) => void
+    onCredentialsUpdated?: (credentials: AntigravityCredentials) => void,
+    compactionSummary?: string
   ) {
     this.settings = settings;
     this.app = app;
     this.listener = listener;
     this.skills = skills;
+    this.compactionSummary = compactionSummary;
     this.llmService = new LLMService(settings, onCredentialsUpdated);
     this.initTools();
   }
@@ -104,7 +118,7 @@ export class AgentService {
   async sendMessage(
     userContent: string,
     history: AgentConversationMessage[]
-  ): Promise<AgentConversationMessage[]> {
+  ): Promise<AgentResult> {
     // Expand /skill: commands before sending to LLM
     let expandedContent = expandSkillCommand(userContent, this.skills);
 
@@ -122,7 +136,7 @@ export class AgentService {
     expandedContent = await expandFileReferences(expandedContent, this.app);
 
     // Create a copy of the history to avoid mutation
-    const conversation: AgentConversationMessage[] = [
+    let conversation: AgentConversationMessage[] = [
       ...history,
       { role: "user", content: expandedContent },
     ];
@@ -135,14 +149,63 @@ export class AgentService {
 
     try {
       const vaultPath = this.getVaultPath();
+
+      // ── Auto-Compaction ──────────────────────────────────────────
+      if (shouldCompact(conversation, this.settings.modelId)) {
+        try {
+          const tokensBefore = estimateConversationTokens(conversation);
+          this.emit({ type: "compaction_start", tokensBefore });
+
+          console.log(
+            `[AgentService] Auto-compacting conversation (${tokensBefore} estimated tokens)...`
+          );
+
+          const result = await compactConversation(
+            conversation,
+            this.llmService,
+            this.settings.modelId,
+            this.compactionSummary,
+            signal
+          );
+
+          this.compactionSummary = result.summary;
+          conversation = [
+            ...result.keptMessages,
+          ];
+
+          this.emit({
+            type: "compaction_done",
+            tokensBefore: result.tokensBefore,
+            tokensAfter: result.tokensAfter,
+          });
+
+          console.log(
+            `[AgentService] Compaction done: ${result.tokensBefore} → ${result.tokensAfter} tokens`
+          );
+        } catch (compactionError: any) {
+          console.error("[AgentService] Compaction failed, continuing without:", compactionError);
+          // Continue without compaction — better to try than fail
+        }
+      }
       let turnIndex = 0;
 
       // Generate skills prompt (only if read tool is available, same guard as pi-mono)
       const hasReadTool = this.tools.some((t) => t.name === "read");
-      const skillsPrompt =
+      let additionalPrompt =
         hasReadTool && this.skills.length > 0
           ? formatSkillsForPrompt(this.skills)
-          : undefined;
+          : "";
+
+      // Inject compaction summary into system prompt
+      if (this.compactionSummary) {
+        additionalPrompt +=
+          "\n\n<context-summary>\n" +
+          "The following is a summary of earlier conversation that was compacted to save context space:\n\n" +
+          this.compactionSummary +
+          "\n</context-summary>";
+      }
+
+      const skillsPrompt = additionalPrompt || undefined;
 
       while (turnIndex < MAX_TURNS) {
         if (signal.aborted) throw new Error("Agent was aborted");
@@ -285,7 +348,7 @@ export class AgentService {
 
       this.emit({ type: "agent_done", finalText });
 
-      return conversation;
+      return { conversation, compactionSummary: this.compactionSummary };
     } catch (error: any) {
       console.error("[AgentService] Agent loop error:", error);
       if (error.name !== "AbortError" && !signal.aborted) {
@@ -294,7 +357,7 @@ export class AgentService {
           error: error.message || "Unknown error occurred",
         });
       }
-      return conversation;
+      return { conversation, compactionSummary: this.compactionSummary };
     } finally {
       this.abortController = null;
     }

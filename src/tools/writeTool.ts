@@ -6,6 +6,7 @@
  */
 
 import type { ToolDefinition, ToolResult } from "./types";
+import { validatePath } from "@/utils/pathSandbox";
 
 export function createWriteTool(cwd: string): ToolDefinition {
   const fs = require("node:fs") as typeof import("node:fs");
@@ -34,9 +35,12 @@ export function createWriteTool(cwd: string): ToolDefinition {
       const filePath = params.path as string;
       const content = params.content as string;
 
-      const absolutePath = path.isAbsolute(filePath)
-        ? filePath
-        : path.resolve(cwd, filePath);
+      let absolutePath: string;
+      try {
+        absolutePath = validatePath(filePath, cwd);
+      } catch (e: any) {
+        return { content: e.message, isError: true };
+      }
 
       try {
         if (signal?.aborted) throw new Error("Operation aborted");

@@ -203,16 +203,24 @@ export class LLMService {
     callbacks: StreamCallbacks,
     signal?: AbortSignal,
     /** Additional prompt section to append (e.g. skills) */
-    additionalSystemPrompt?: string
+    additionalSystemPrompt?: string,
+    /** If provided, replaces the entire system prompt (used for compaction) */
+    systemPromptOverride?: string
   ): Promise<LLMResponse> {
-    let systemPrompt = (this.settings.systemPrompt || DEFAULT_SYSTEM_PROMPT).replace(
-      "{{cwd}}",
-      cwd
-    );
+    let systemPrompt: string;
 
-    // Append additional system prompt content (skills, etc.)
-    if (additionalSystemPrompt) {
-      systemPrompt += additionalSystemPrompt;
+    if (systemPromptOverride) {
+      systemPrompt = systemPromptOverride;
+    } else {
+      systemPrompt = (this.settings.systemPrompt || DEFAULT_SYSTEM_PROMPT).replace(
+        "{{cwd}}",
+        cwd
+      );
+
+      // Append additional system prompt content (skills, etc.)
+      if (additionalSystemPrompt) {
+        systemPrompt += additionalSystemPrompt;
+      }
     }
 
     const { provider, modelId, apiKey } = this.settings;

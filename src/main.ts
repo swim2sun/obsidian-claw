@@ -169,22 +169,9 @@ export default class PiAgentPlugin extends Plugin {
       },
     });
 
-    this.addCommand({
-      id: "send-selection-with-prompt",
-      name: "Ask Pi Agent about Selection",
-      editorCallback: (editor: Editor, view: MarkdownView) => {
-        const selection = editor.getSelection();
-        if (!selection || !selection.trim()) {
-          new Notice("No text selected.");
-          return;
-        }
-        new AskAboutSelectionModal(this.app, this, selection.trim()).open();
-      },
-    });
-
     // ── Context menus ─────────────────────────────────────────────────
 
-    // Editor right-click menu: "Send to Pi Agent" (when text selected)
+    // Editor right-click menu: "Insert into Pi Agent" (when text selected)
     this.registerEvent(
       this.app.workspace.on("editor-menu", (menu, editor, view) => {
         const selection = editor.getSelection();
@@ -201,15 +188,6 @@ export default class PiAgentPlugin extends Plugin {
                     this.app.workspace.trigger("pi-agent:insert-text", insertText);
                   }, 200);
                 });
-              });
-          });
-
-          menu.addItem((item) => {
-            item
-              .setTitle("Ask Pi Agent about this...")
-              .setIcon("message-circle")
-              .onClick(() => {
-                new AskAboutSelectionModal(this.app, this, selection.trim()).open();
               });
           });
         }
@@ -827,84 +805,6 @@ class InstallSkillModal extends Modal {
   }
 }
 
-// ─── Ask About Selection Modal ──────────────────────────────────────────
-
-class AskAboutSelectionModal extends Modal {
-  private plugin: PiAgentPlugin;
-  private selection: string;
-  private prompt = "";
-
-  constructor(app: import("obsidian").App, plugin: PiAgentPlugin, selection: string) {
-    super(app);
-    this.plugin = plugin;
-    this.selection = selection;
-  }
-
-  onOpen(): void {
-    const { contentEl } = this;
-    contentEl.empty();
-
-    contentEl.createEl("h2", { text: "Ask Pi Agent" });
-
-    // Show truncated selection preview
-    const selStr = String(this.selection || "");
-    const preview = selStr.length > 200
-      ? selStr.slice(0, 200) + "..."
-      : selStr;
-    const previewEl = contentEl.createEl("div");
-    previewEl.addClass("pi-confirm-command");
-    const codeEl = previewEl.createEl("code");
-    codeEl.textContent = preview;
-    previewEl.style.maxHeight = "120px";
-    previewEl.style.overflow = "auto";
-    previewEl.style.whiteSpace = "pre-wrap";
-    previewEl.style.fontSize = "var(--font-smaller)";
-
-    new Setting(contentEl)
-      .setName("Your question or instruction")
-      .addTextArea((text) =>
-        text
-          .setPlaceholder("e.g. Summarize this, Translate to English, Explain...")
-          .onChange((value) => {
-            this.prompt = value;
-          })
-      );
-
-    new Setting(contentEl)
-      .addButton((btn) =>
-        btn
-          .setButtonText("Send")
-          .setCta()
-          .onClick(() => this.handleSend())
-      )
-      .addButton((btn) =>
-        btn.setButtonText("Cancel").onClick(() => this.close())
-      );
-  }
-
-  private handleSend(): void {
-    const prompt = this.prompt.trim();
-    if (!prompt) {
-      new Notice("Please enter a question or instruction.");
-      return;
-    }
-
-    const selStr = String(this.selection || "");
-    const fullText = `${prompt}\n\n\`\`\`\n${selStr}\n\`\`\``;
-
-    this.plugin.activateView().then(() => {
-      setTimeout(() => {
-        this.app.workspace.trigger("pi-agent:send-text", fullText);
-      }, 200);
-    });
-
-    this.close();
-  }
-
-  onClose(): void {
-    this.contentEl.empty();
-  }
-}
 
 // ─── URL Parsing Helper ──────────────────────────────────────────────────
 

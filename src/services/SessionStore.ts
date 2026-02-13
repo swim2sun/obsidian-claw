@@ -20,6 +20,8 @@ export interface ChatSession {
   messages: ChatMessage[];
   /** Internal agent conversation (for continuing the agent loop) */
   conversation: AgentConversationMessage[];
+  /** Compaction summary from context compression (if any) */
+  compactionSummary?: string;
 }
 
 export interface SessionSummary {

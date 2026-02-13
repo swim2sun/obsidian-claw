@@ -116,10 +116,15 @@ const MessageContent: React.FC<{
       // Render as Markdown for AI messages
       componentRef.current = new Component();
       componentRef.current.load();
+
+      // Get active file path for resolving relative links
+      const activeFile = app.workspace.getActiveFile();
+      const sourcePath = activeFile?.path || "";
+
       MarkdownRenderer.renderMarkdown(
         content,
         contentRef.current,
-        "",
+        sourcePath,
         componentRef.current
       );
     } else if (sender === USER_SENDER) {
@@ -140,6 +145,31 @@ const MessageContent: React.FC<{
       }
     };
   }, [content, sender, isError]);
+
+  // Handle clicks on [[wiki links]] and internal links in rendered markdown
+  useEffect(() => {
+    const el = contentRef.current;
+    if (!el || sender !== AI_SENDER) return;
+
+    const handleClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      const link = target.closest("a");
+      if (!link) return;
+
+      // Internal links (wiki links, markdown links to notes)
+      const href = link.getAttribute("data-href") || link.getAttribute("href");
+      if (href && !href.startsWith("http://") && !href.startsWith("https://")) {
+        e.preventDefault();
+        e.stopPropagation();
+        app.workspace.openLinkText(href, "", false);
+      }
+    };
+
+    el.addEventListener("click", handleClick);
+    return () => {
+      el.removeEventListener("click", handleClick);
+    };
+  }, [content, sender, app]);
 
   return <div ref={contentRef} className="pi-agent-message-content" />;
 };
