@@ -218,8 +218,7 @@ export class ClawSettingTab extends PluginSettingTab {
       { id: "write", name: "Write", desc: "Create or overwrite files" },
       { id: "edit", name: "Edit", desc: "Edit files with search/replace" },
       { id: "bash", name: "Bash", desc: "Execute shell commands (desktop only)" },
-      { id: "vault_search", name: "Vault Search", desc: "Search notes by content, title, or tags" },
-      { id: "vault_info", name: "Vault Info", desc: "Tags, links/backlinks, structure, recent notes" },
+      { id: "vault", name: "Vault", desc: "Search notes, tags, links, structure, recent files" },
     ];
 
     for (const tool of toolOptions) {
@@ -498,6 +497,32 @@ export class ClawSettingTab extends PluginSettingTab {
 
   private displayTriggersSettings(containerEl: HTMLElement): void {
     containerEl.createEl("h2", { text: "Triggers (Automation)" });
+
+    // Global toggle: run triggers on this device
+    new Setting(containerEl)
+      .setName("Enable triggers on this device")
+      .setDesc(
+        "When enabled, triggers will actively run on this device. " +
+        "Disable on secondary devices to avoid duplicate executions across synced vaults. " +
+        "This setting is per-device and not synced."
+      )
+      .addToggle((toggle) =>
+        toggle
+          .setValue(this.plugin.settings.enableTriggersOnThisDevice)
+          .onChange(async (value) => {
+            this.plugin.settings.enableTriggersOnThisDevice = value;
+            await this.plugin.saveSettings();
+            // Restart trigger service with new setting
+            if (value) {
+              this.plugin.triggerService?.stop();
+              await this.plugin.triggerService?.start();
+              new Notice("Triggers enabled on this device.");
+            } else {
+              this.plugin.triggerService?.stop();
+              new Notice("Triggers disabled on this device.");
+            }
+          })
+      );
 
     const store = this.plugin.triggerService?.getStore();
     const triggers = store?.getAll() ?? [];

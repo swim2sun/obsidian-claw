@@ -70,6 +70,10 @@ export interface ClawSettings {
 
   // UI settings
   showToolResults: boolean;
+
+  // Trigger/Automation settings
+  /** Whether to run triggers on this device (local-only, not synced) */
+  enableTriggersOnThisDevice: boolean;
 }
 
 export const DEFAULT_SETTINGS: ClawSettings = {
@@ -82,9 +86,10 @@ export const DEFAULT_SETTINGS: ClawSettings = {
   bashConfirmation: "smart",
   bashTimeout: 30000,
   bashBlacklist: ["rm -rf /", "sudo rm", "mkfs", "dd if=", "> /dev/"],
-  enabledTools: ["read", "bash", "edit", "write", "vault_search", "vault_info"],
+  enabledTools: ["read", "bash", "edit", "write", "vault"],
   disabledSkills: [],
   autoIncludeActiveNote: true,
   autoAcceptEdits: false,
   showToolResults: true,
+  enableTriggersOnThisDevice: false, // Default off — user must opt-in
 };

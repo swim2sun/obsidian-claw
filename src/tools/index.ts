@@ -9,11 +9,12 @@ import { createReadTool } from "./readTool";
 import { createWriteTool, type WriteToolOptions } from "./writeTool";
 import { createEditTool, type EditToolOptions } from "./editTool";
 import { createBashTool, type BashToolOptions } from "./bashTool";
-import { createVaultSearchTool } from "./vaultSearchTool";
-import { createVaultInfoTool } from "./vaultInfoTool";
-import { createAnalyticsTool } from "./analyticsTool";
+import { createVaultTool } from "./vaultTool";
+import { createClawTool, type ClawToolDeps } from "./clawTool";
 import type { ClawSettings } from "@/types";
 import type { DatabaseService } from "@/services/DatabaseService";
+import type { TriggerService } from "@/triggers/TriggerService";
+import type { Skill } from "@/skills/types";
 
 export { type ToolDefinition, type ToolCall, type ToolCallStatus, type ToolResult } from "./types";
 
@@ -23,6 +24,14 @@ export interface CreateToolsOptions {
   app: App;
   /** SQLite database service for analytics queries */
   db?: DatabaseService | null;
+  /** Trigger service for claw tool trigger management */
+  triggerService?: TriggerService | null;
+  /** Get currently loaded skills */
+  getSkills?: () => Skill[];
+  /** Get disabled skill names */
+  getDisabledSkillNames?: () => string[];
+  /** Enable/disable a skill */
+  setSkillEnabled?: (name: string, enabled: boolean) => Promise<void>;
   /** Hook called to request user confirmation for bash commands */
   requestBashConfirmation?: (command: string) => Promise<boolean>;
   /** Hook called to request user confirmation for file edits (diff preview) */
@@ -83,17 +92,21 @@ export function createTools(options: CreateToolsOptions): ToolDefinition[] {
     tools.push(createBashTool(cwd, bashOptions));
   }
 
-  // Obsidian Vault tools — always available (they use Obsidian API, not Node.js)
-  if (enabled.has("vault_search")) {
-    tools.push(createVaultSearchTool(app));
-  }
-  if (enabled.has("vault_info")) {
-    tools.push(createVaultInfoTool(app));
+  // Vault tool — unified search & metadata (replaces vault_search + vault_info)
+  if (enabled.has("vault")) {
+    tools.push(createVaultTool(app));
   }
 
-  // Analytics tool — query the Claw SQLite database (always available if db exists)
-  if (options.db) {
-    tools.push(createAnalyticsTool(options.db));
+  // Claw meta-tool — analytics, skills, triggers management (always available)
+  {
+    const clawDeps: ClawToolDeps = {
+      db: options.db || null,
+      triggerService: options.triggerService || null,
+      getSkills: options.getSkills || (() => []),
+      getDisabledSkillNames: options.getDisabledSkillNames || (() => []),
+      setSkillEnabled: options.setSkillEnabled || (async () => {}),
+    };
+    tools.push(createClawTool(clawDeps));
   }
 
   return tools;

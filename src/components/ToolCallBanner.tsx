@@ -5,7 +5,7 @@
  * - write: file path + content preview (max 4 lines), click to open file
  * - edit: file path + inline diff preview, click to open file
  * - bash: full command (highlighted) + output (last 5 lines), click to expand
- * - read/vault_search/vault_info: compact banner with brief args
+ * - read/vault/claw: compact banner with brief args
  */
 
 import * as React from "react";
@@ -148,9 +148,9 @@ function getToolIcon(toolName: string): React.ReactNode {
       return <EditIcon />;
     case "write":
       return <WriteIcon />;
-    case "vault_search":
+    case "vault":
       return <SearchIcon />;
-    case "vault_info":
+    case "claw":
       return <InfoIcon />;
     default:
       return <FileIcon />;
@@ -503,22 +503,30 @@ function parseSearchResults(output: string): { summary: string; items: SearchRes
 
 const MAX_SEARCH_RESULTS = 3;
 
-const VaultSearchToolCall: React.FC<{ toolCall: ToolCallInfo }> = memo(({ toolCall }) => {
+const VaultToolCall: React.FC<{ toolCall: ToolCallInfo }> = memo(({ toolCall }) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const status = getStatusStyle(toolCall);
+  const command = (toolCall.args.command as string) || "";
   const query = (toolCall.args.query as string) || "";
+  const path = (toolCall.args.path as string) || "";
+  const argsDisplay = command === "search" ? `search "${query}"` : `${command}${path ? " " + path : ""}`;
   const output = toolCall.result || "";
-  const { summary, items } = parseSearchResults(output);
-  const hasMore = items.length > MAX_SEARCH_RESULTS;
+
+  // For search sub-command, show rich results
+  const isSearch = command === "search";
+  const { summary, items } = isSearch ? parseSearchResults(output) : { summary: "", items: [] as any[] };
+  const lines = !isSearch ? output.split("\n").filter((l) => l.trim()) : [];
+  const hasMore = isSearch ? items.length > MAX_SEARCH_RESULTS : lines.length > MAX_INFO_PREVIEW_LINES;
   const visibleItems = isExpanded ? items : items.slice(0, MAX_SEARCH_RESULTS);
+  const visibleLines = isExpanded ? lines : lines.slice(0, MAX_INFO_PREVIEW_LINES);
 
   return (
     <div className={`claw-tool-call ${toolCall.error ? "claw-tool-call-error" : ""}`}>
       <div className="claw-tool-call-header claw-tool-call-header-static">
-        <span className="claw-tool-call-icon">{getToolIcon("vault_search")}</span>
+        <span className="claw-tool-call-icon">{getToolIcon("vault")}</span>
         <span className="claw-tool-call-name">{toolCall.displayName}</span>
-        <span className="claw-tool-call-args-brief" title={query}>
-          "{query}"
+        <span className="claw-tool-call-args-brief" title={argsDisplay}>
+          {argsDisplay}
         </span>
         <span className={`claw-tool-call-status ${status.dotClass}`}>
           {toolCall.isExecuting && <span className="claw-spinner" />}
@@ -526,7 +534,8 @@ const VaultSearchToolCall: React.FC<{ toolCall: ToolCallInfo }> = memo(({ toolCa
         </span>
       </div>
 
-      {items.length > 0 && !toolCall.isExecuting && (
+      {/* Search results display */}
+      {isSearch && items.length > 0 && !toolCall.isExecuting && (
         <div className="claw-tool-call-search-results">
           <div className="claw-tool-call-search-summary">{summary}</div>
           {visibleItems.map((item, i) => (
@@ -554,8 +563,26 @@ const VaultSearchToolCall: React.FC<{ toolCall: ToolCallInfo }> = memo(({ toolCa
         </div>
       )}
 
-      {/* Fallback for non-standard output or no matches */}
-      {items.length === 0 && output && !toolCall.isExecuting && (
+      {/* Non-search or fallback display */}
+      {!isSearch && lines.length > 0 && !toolCall.isExecuting && (
+        <div className="claw-tool-call-inline-preview">
+          <pre className="claw-tool-call-preview-code">{visibleLines.join("\n")}</pre>
+          {hasMore && (
+            <button
+              className="claw-tool-call-diff-toggle"
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsExpanded(!isExpanded);
+              }}
+            >
+              {isExpanded ? "Show less" : `Show ${lines.length - MAX_INFO_PREVIEW_LINES} more lines`}
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Fallback for empty search */}
+      {isSearch && items.length === 0 && output && !toolCall.isExecuting && (
         <div className="claw-tool-call-inline-preview">
           <pre className="claw-tool-call-preview-code">{output}</pre>
         </div>
@@ -572,18 +599,17 @@ const VaultSearchToolCall: React.FC<{ toolCall: ToolCallInfo }> = memo(({ toolCa
     </div>
   );
 });
-VaultSearchToolCall.displayName = "VaultSearchToolCall";
+VaultToolCall.displayName = "VaultToolCall";
 
-// ─── Vault Info Tool Call ───────────────────────────────────────────────
+// ─── Claw Meta-Tool Call ────────────────────────────────────────────────
 
 const MAX_INFO_PREVIEW_LINES = 5;
 
-const VaultInfoToolCall: React.FC<{ toolCall: ToolCallInfo }> = memo(({ toolCall }) => {
+const ClawToolCall: React.FC<{ toolCall: ToolCallInfo }> = memo(({ toolCall }) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const status = getStatusStyle(toolCall);
   const command = (toolCall.args.command as string) || "";
-  const path = (toolCall.args.path as string) || "";
-  const argsDisplay = `${command}${path ? " " + path : ""}`;
+  const argsDisplay = command;
   const output = toolCall.result || "";
   const lines = output.split("\n").filter((l) => l.trim());
   const hasMore = lines.length > MAX_INFO_PREVIEW_LINES;
@@ -592,7 +618,7 @@ const VaultInfoToolCall: React.FC<{ toolCall: ToolCallInfo }> = memo(({ toolCall
   return (
     <div className={`claw-tool-call ${toolCall.error ? "claw-tool-call-error" : ""}`}>
       <div className="claw-tool-call-header claw-tool-call-header-static">
-        <span className="claw-tool-call-icon">{getToolIcon("vault_info")}</span>
+        <span className="claw-tool-call-icon">{getToolIcon("claw")}</span>
         <span className="claw-tool-call-name">{toolCall.displayName}</span>
         <span className="claw-tool-call-args-brief" title={argsDisplay}>
           {argsDisplay}
@@ -631,7 +657,7 @@ const VaultInfoToolCall: React.FC<{ toolCall: ToolCallInfo }> = memo(({ toolCall
     </div>
   );
 });
-VaultInfoToolCall.displayName = "VaultInfoToolCall";
+ClawToolCall.displayName = "ClawToolCall";
 
 // ─── Bash Tool Call ─────────────────────────────────────────────────────
 
@@ -780,10 +806,6 @@ function formatArgsForGeneric(toolName: string, args: Record<string, unknown>): 
   switch (toolName) {
     case "read":
       return (args.path as string) || "";
-    case "vault_search":
-      return (args.query as string) || "";
-    case "vault_info":
-      return `${args.command || ""}${args.path ? " " + args.path : ""}`;
     default:
       return JSON.stringify(args, null, 2);
   }
@@ -823,10 +845,10 @@ const SingleToolCall: React.FC<SingleToolCallProps> = memo(({ toolCall, app }) =
       return <ReadToolCall toolCall={toolCall} app={app} />;
     case "bash":
       return <BashToolCall toolCall={toolCall} />;
-    case "vault_search":
-      return <VaultSearchToolCall toolCall={toolCall} />;
-    case "vault_info":
-      return <VaultInfoToolCall toolCall={toolCall} />;
+    case "vault":
+      return <VaultToolCall toolCall={toolCall} />;
+    case "claw":
+      return <ClawToolCall toolCall={toolCall} />;
     default:
       return <GenericToolCall toolCall={toolCall} />;
   }

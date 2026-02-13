@@ -15,6 +15,7 @@ import type { ClawSettings, AntigravityCredentials } from "@/types";
 import type { ToolDefinition, ToolResult } from "@/tools/types";
 import { createTools, type CreateToolsOptions } from "@/tools/index";
 import type { DatabaseService } from "@/services/DatabaseService";
+import type { TriggerService } from "@/triggers/TriggerService";
 import { LLMService } from "@/services/LLMService";
 import { showBashConfirmation } from "@/components/BashConfirmModal";
 import { showEditConfirmation, type EditConfirmInfo } from "@/components/EditConfirmModal";
@@ -56,6 +57,9 @@ export class AgentService {
   private skills: Skill[];
   private compactionSummary?: string;
   private db?: DatabaseService | null;
+  private triggerService?: TriggerService | null;
+  private getDisabledSkillNames: () => string[];
+  private setSkillEnabled: (name: string, enabled: boolean) => Promise<void>;
 
   constructor(
     settings: ClawSettings,
@@ -64,7 +68,10 @@ export class AgentService {
     skills: Skill[] = [],
     onCredentialsUpdated?: (credentials: AntigravityCredentials) => void,
     compactionSummary?: string,
-    db?: DatabaseService | null
+    db?: DatabaseService | null,
+    triggerService?: TriggerService | null,
+    getDisabledSkillNames?: () => string[],
+    setSkillEnabled?: (name: string, enabled: boolean) => Promise<void>
   ) {
     this.settings = settings;
     this.app = app;
@@ -72,6 +79,9 @@ export class AgentService {
     this.skills = skills;
     this.compactionSummary = compactionSummary;
     this.db = db;
+    this.triggerService = triggerService;
+    this.getDisabledSkillNames = getDisabledSkillNames || (() => []);
+    this.setSkillEnabled = setSkillEnabled || (async () => {});
     this.llmService = new LLMService(settings, onCredentialsUpdated);
     this.initTools();
   }
@@ -86,6 +96,10 @@ export class AgentService {
       settings: this.settings,
       app: this.app,
       db: this.db,
+      triggerService: this.triggerService,
+      getSkills: () => this.skills,
+      getDisabledSkillNames: this.getDisabledSkillNames,
+      setSkillEnabled: this.setSkillEnabled,
       requestBashConfirmation: (command: string) => this.requestBashConfirmation(command),
       requestEditConfirmation: (info) => this.requestEditConfirmation(info),
       requestWriteConfirmation: (info) => this.requestWriteConfirmation(info),

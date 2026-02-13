@@ -205,7 +205,20 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
           await plugin.saveSettings();
         },
         compactionSummaryRef.current,
-        plugin.db
+        plugin.db,
+        plugin.triggerService,
+        () => plugin.settings.disabledSkills || [],
+        async (name: string, enabled: boolean) => {
+          if (enabled) {
+            plugin.settings.disabledSkills = (plugin.settings.disabledSkills || []).filter((n) => n !== name);
+          } else {
+            if (!(plugin.settings.disabledSkills || []).includes(name)) {
+              plugin.settings.disabledSkills = [...(plugin.settings.disabledSkills || []), name];
+            }
+          }
+          await plugin.saveSettings();
+          plugin.reloadSkills();
+        }
       );
       agentRef.current = agent;
 
@@ -627,8 +640,8 @@ function getToolDisplayName(toolName: string): string {
     case "write": return "Write File";
     case "edit": return "Edit File";
     case "bash": return "Bash";
-    case "vault_search": return "Vault Search";
-    case "vault_info": return "Vault Info";
+    case "vault": return "Vault";
+    case "claw": return "Claw";
     default: return toolName;
   }
 }

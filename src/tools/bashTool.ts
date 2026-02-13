@@ -318,8 +318,12 @@ function getShellConfig(): { path: string; args: string[] } {
     return { path: "cmd.exe", args: ["/c"] };
   }
   // Try user's shell, fallback to /bin/bash
+  // Use -l -i (login + interactive) to source all profile files:
+  //   zsh: .zshenv → .zprofile → .zshrc → .zlogin
+  //   bash: .bash_profile → .bashrc
+  // This ensures user-defined PATH and env vars (like nvm, pyenv, etc.) are available.
   const userShell = process.env.SHELL || "/bin/bash";
-  return { path: userShell, args: ["-c"] };
+  return { path: userShell, args: ["-l", "-i", "-c"] };
 }
 
 /**

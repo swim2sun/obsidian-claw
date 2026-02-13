@@ -482,13 +482,21 @@ export default class ClawPlugin extends Plugin {
       needsSave = true;
     }
 
-    // Migrate: ensure new tools are in enabledTools if missing
-    const requiredTools = ["vault_search", "vault_info"];
-    for (const tool of requiredTools) {
-      if (!this.settings.enabledTools.includes(tool)) {
-        this.settings.enabledTools.push(tool);
-        needsSave = true;
+    // Migrate: replace old vault_search/vault_info with unified vault tool
+    const hasOldVaultTools = this.settings.enabledTools.includes("vault_search") || this.settings.enabledTools.includes("vault_info");
+    if (hasOldVaultTools) {
+      this.settings.enabledTools = this.settings.enabledTools.filter(
+        (t) => t !== "vault_search" && t !== "vault_info"
+      );
+      if (!this.settings.enabledTools.includes("vault")) {
+        this.settings.enabledTools.push("vault");
       }
+      needsSave = true;
+    }
+    // Ensure vault tool exists for fresh installs
+    if (!this.settings.enabledTools.includes("vault")) {
+      this.settings.enabledTools.push("vault");
+      needsSave = true;
     }
 
     if (needsSave) {

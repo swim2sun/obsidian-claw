@@ -733,7 +733,7 @@ tags: [review, weekly]
       "Query and analyze the user's note viewing habits, TODO completion stats, and activity patterns using the analytics database.",
     body: `# Analytics & Activity Insights
 
-Use the \`query_analytics\` tool to answer questions about the user's Obsidian usage patterns. The tool accepts SQL SELECT queries (parameter name: \`query\`) against the Claw analytics database.
+Use the \`claw\` tool with command "analytics" to answer questions about the user's Obsidian usage patterns. The tool accepts SQL SELECT queries (parameter name: \`query\`) against the Claw analytics database.
 
 ## Common Queries
 
