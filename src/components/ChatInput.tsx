@@ -206,6 +206,86 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     return () => clearInterval(interval);
   }, []);
 
+  // ── Drag and Drop ────────────────────────────────────────────────────
+  const [isDragOver, setIsDragOver] = useState(false);
+
+  const handleDragOver = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragOver(true);
+  }, []);
+
+  const handleDragLeave = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragOver(false);
+  }, []);
+
+  const handleDrop = useCallback(
+    (e: React.DragEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setIsDragOver(false);
+
+      // Try to extract file references from the drop data
+      const refs: string[] = [];
+
+      // Check for Obsidian internal drag (text/plain contains the file path)
+      const plainText = e.dataTransfer.getData("text/plain");
+
+      // Check for obsidian:// URIs
+      const uriList = e.dataTransfer.getData("text/uri-list") || plainText || "";
+
+      for (const line of uriList.split("\n")) {
+        const trimmed = line.trim();
+
+        // Handle obsidian:// URIs
+        if (trimmed.startsWith("obsidian://open")) {
+          try {
+            const url = new URL(trimmed);
+            const filePath = url.searchParams.get("file");
+            if (filePath) {
+              const decoded = decodeURIComponent(filePath);
+              const refName = decoded.replace(/\.md$/, "");
+              refs.push(`@[[${refName}]]`);
+            }
+          } catch {
+            // Ignore malformed URIs
+          }
+          continue;
+        }
+
+        // Handle plain vault-relative paths (e.g. "notes/my-note.md")
+        if (trimmed.endsWith(".md") && !trimmed.startsWith("http")) {
+          const refName = trimmed.replace(/\.md$/, "");
+          refs.push(`@[[${refName}]]`);
+          continue;
+        }
+
+        // Handle bare note names dragged from sidebar
+        if (trimmed && !trimmed.includes("://")) {
+          // Check if this is a valid vault file
+          const file =
+            app.vault.getAbstractFileByPath(trimmed) ||
+            app.vault.getAbstractFileByPath(trimmed + ".md");
+          if (file) {
+            const refName = trimmed.replace(/\.md$/, "");
+            refs.push(`@[[${refName}]]`);
+          }
+        }
+      }
+
+      if (refs.length > 0) {
+        setInput((prev) => {
+          const prefix = prev && !prev.endsWith(" ") ? prev + " " : prev;
+          return prefix + refs.join(" ") + " ";
+        });
+        textareaRef.current?.focus();
+      }
+    },
+    [app]
+  );
+
   const handleSend = useCallback(() => {
     if (input.trim() && !isLoading) {
       onSend(input);
@@ -324,7 +404,18 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       )}
 
       {/* Input container with border */}
-      <div className="pi-agent-input-container">
+      <div
+        className={`pi-agent-input-container ${isDragOver ? "drag-over" : ""}`}
+        onDragOver={handleDragOver}
+        onDragEnter={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+      >
+        {isDragOver && (
+          <div className="pi-agent-drop-overlay">
+            Drop to reference note
+          </div>
+        )}
         <textarea
           ref={textareaRef}
           value={input}
