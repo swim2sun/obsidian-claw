@@ -112,6 +112,7 @@ function getShortModelName(modelId: string): string {
     "gemini-2.5-pro": "Gemini 2.5 Pro",
     "gemini-2.5-flash": "Gemini 2.5 Flash",
     "gemini-2.0-flash": "Gemini 2.0 Flash",
+    "gemini-2.0-flash-lite": "Gemini 2.0 Flash Lite",
     "gemini-3-flash": "Gemini 3 Flash",
     "gemini-3-pro": "Gemini 3 Pro",
     "claude-sonnet-4": "Claude Sonnet 4",
@@ -127,8 +128,44 @@ function getShortModelName(modelId: string): string {
     "gpt-4.1-mini": "GPT-4.1 Mini",
     "o3": "o3",
     "o3-mini": "o3-mini",
+    // DeepSeek
+    "deepseek-chat": "DeepSeek V3",
+    "deepseek-reasoner": "DeepSeek R1",
+    // xAI / Grok
+    "grok-3": "Grok 3",
+    "grok-3-mini": "Grok 3 Mini",
+    "grok-2": "Grok 2",
+    // Groq
+    "llama-3.3-70b-versatile": "Llama 3.3 70B",
+    "llama-3.1-8b-instant": "Llama 3.1 8B",
+    "mixtral-8x7b-32768": "Mixtral 8x7B",
+    "gemma2-9b-it": "Gemma 2 9B",
+    "qwen-qwq-32b": "QwQ 32B",
+    // Mistral
+    "mistral-large-latest": "Mistral Large",
+    "mistral-medium-latest": "Mistral Medium",
+    "mistral-small-latest": "Mistral Small",
+    "codestral-latest": "Codestral",
+    "devstral-small-latest": "Devstral",
   };
-  return shortNames[modelId] || modelId;
+
+  // Check exact match first
+  if (shortNames[modelId]) return shortNames[modelId];
+
+  // For OpenRouter format (provider/model), show just the model part
+  if (modelId.includes("/")) {
+    const parts = modelId.split("/");
+    const model = parts[parts.length - 1];
+    return shortNames[model] || model;
+  }
+
+  // For Google Gemini preview models, strip the date suffix
+  if (modelId.startsWith("gemini-")) {
+    const cleaned = modelId.replace(/-preview.*$/, "");
+    return shortNames[cleaned] || cleaned;
+  }
+
+  return modelId;
 }
 
 // ─── Component ────────────────────────────────────────────────────────────

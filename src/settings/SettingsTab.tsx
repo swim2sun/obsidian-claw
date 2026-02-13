@@ -2,7 +2,7 @@ import { App, Modal, Notice, Platform, PluginSettingTab, Setting } from "obsidia
 import { logger } from "@/utils/logger";
 import type ClawPlugin from "@/main";
 import { loginAntigravity } from "@/services/AntigravityOAuth";
-import { PROVIDER_MODELS, DEFAULT_MODELS } from "@/constants";
+import { PROVIDER_MODELS, DEFAULT_MODELS, PROVIDERS } from "@/constants";
 import { createSkillTemplate, SKILLS_DIR } from "@/skills/SkillsLoader";
 import { EVENT_TYPE_LABELS, type Trigger, type TriggerEvent, type TriggerAction } from "@/triggers/types";
 
@@ -28,29 +28,41 @@ export class ClawSettingTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName("Provider")
       .setDesc("Select your LLM provider")
-      .addDropdown((dropdown) =>
+      .addDropdown((dropdown) => {
+        for (const [key, info] of Object.entries(PROVIDERS)) {
+          dropdown.addOption(key, info.label);
+        }
         dropdown
-          .addOption("antigravity", "Antigravity (Free — Gemini, Claude, GPT)")
-          .addOption("anthropic", "Anthropic (Claude)")
-          .addOption("openai", "OpenAI (GPT)")
           .setValue(this.plugin.settings.provider)
           .onChange(async (value: string) => {
             this.plugin.settings.provider = value;
             // Set sensible default model when switching providers
             this.plugin.settings.modelId = DEFAULT_MODELS[value] || "";
+            // Reset base URL (provider may have a default)
+            this.plugin.settings.baseUrl = "";
             await this.plugin.saveSettings();
             this.display(); // Refresh to show provider-specific settings
-          })
-      );
+          });
+      });
 
     // --- Provider-specific settings ---
     const provider = this.plugin.settings.provider;
+    const providerInfo = PROVIDERS[provider];
 
     if (provider === "antigravity") {
       this.displayAntigravitySettings(containerEl);
     } else {
-      // API Key providers (Anthropic, OpenAI)
-      this.displayApiKeySettings(containerEl);
+      // API key setting (if needed)
+      if (providerInfo?.needsApiKey || provider !== "openai-compatible") {
+        this.displayApiKeySettings(containerEl, providerInfo);
+      } else if (provider === "openai-compatible") {
+        // Show optional API key for openai-compatible
+        this.displayApiKeySettings(containerEl, providerInfo, true);
+      }
+      // Base URL setting (for openai-compatible or any that needs it)
+      if (providerInfo?.needsBaseUrl || provider === "openai-compatible") {
+        this.displayBaseUrlSettings(containerEl, providerInfo);
+      }
     }
 
     // Model dropdown (shown for all providers)
@@ -586,15 +598,23 @@ export class ClawSettingTab extends PluginSettingTab {
       );
   }
 
-  // ─── API Key Settings (Anthropic / OpenAI) ───────────────────────────
+  // ─── API Key Settings ────────────────────────────────────────────────
 
-  private displayApiKeySettings(containerEl: HTMLElement): void {
+  private displayApiKeySettings(
+    containerEl: HTMLElement,
+    providerInfo?: (typeof PROVIDERS)[string],
+    optional = false
+  ): void {
+    const placeholder = providerInfo?.apiKeyPlaceholder || "sk-...";
+    const desc = optional
+      ? "API key (optional — not needed for local models)"
+      : "Your API key for the selected provider";
     new Setting(containerEl)
       .setName("API Key")
-      .setDesc("Your API key for the selected provider")
+      .setDesc(desc)
       .addText((text) => {
         text
-          .setPlaceholder("sk-...")
+          .setPlaceholder(placeholder)
           .setValue(this.plugin.settings.apiKey)
           .onChange(async (value: string) => {
             this.plugin.settings.apiKey = value;
@@ -602,6 +622,30 @@ export class ClawSettingTab extends PluginSettingTab {
           });
         text.inputEl.type = "password";
       });
+  }
+
+  // ─── Base URL Settings ──────────────────────────────────────────────
+
+  private displayBaseUrlSettings(
+    containerEl: HTMLElement,
+    providerInfo?: (typeof PROVIDERS)[string]
+  ): void {
+    const defaultUrl = providerInfo?.defaultBaseUrl || "";
+    new Setting(containerEl)
+      .setName("API Base URL")
+      .setDesc(
+        `Base URL for the API endpoint. ` +
+        (defaultUrl ? `Leave empty for default: ${defaultUrl}` : "e.g. http://localhost:11434/v1")
+      )
+      .addText((text) =>
+        text
+          .setPlaceholder(defaultUrl || "https://api.example.com/v1")
+          .setValue(this.plugin.settings.baseUrl)
+          .onChange(async (value: string) => {
+            this.plugin.settings.baseUrl = value;
+            await this.plugin.saveSettings();
+          })
+      );
   }
 }
 
