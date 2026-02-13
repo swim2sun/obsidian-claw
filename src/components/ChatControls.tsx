@@ -31,24 +31,37 @@ const TrashIcon: React.FC = () => (
   </svg>
 );
 
+const ExportIcon: React.FC = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+    fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+    <polyline points="7 10 12 15 17 10" />
+    <line x1="12" y1="15" x2="12" y2="3" />
+  </svg>
+);
+
 // ─── Component ────────────────────────────────────────────────────────────
 
 interface ChatControlsProps {
   settings: PiAgentSettings;
   onNewChat: () => void;
+  onExportChat: () => void;
   onLoadSession: (sessionId: string) => void;
   onDeleteSession: (sessionId: string) => void;
   sessions: SessionSummary[];
   currentSessionId?: string;
+  hasMessages: boolean;
 }
 
 export const ChatControls: React.FC<ChatControlsProps> = ({
   settings,
   onNewChat,
+  onExportChat,
   onLoadSession,
   onDeleteSession,
   sessions,
   currentSessionId,
+  hasMessages,
 }) => {
   const [showHistory, setShowHistory] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -119,6 +132,19 @@ export const ChatControls: React.FC<ChatControlsProps> = ({
 
       {/* Right: action buttons */}
       <div className="tw-flex tw-items-center tw-gap-1">
+        {/* Export */}
+        {hasMessages && (
+          <button
+            onClick={onExportChat}
+            className="pi-agent-action-btn"
+            style={{ width: 28, height: 28 }}
+            title="Export chat as note"
+            aria-label="Export chat as note"
+          >
+            <ExportIcon />
+          </button>
+        )}
+
         {/* History */}
         <button
           onClick={() => setShowHistory(!showHistory)}

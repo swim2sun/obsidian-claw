@@ -7,7 +7,7 @@
 
 import * as React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { App } from "obsidian";
+import { App, Notice } from "obsidian";
 import type PiAgentPlugin from "@/main";
 import { AI_SENDER, USER_SENDER } from "@/constants";
 import type { ChatMessage, ToolCallInfo } from "@/types";
@@ -320,6 +320,101 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
     setMessages((prev) => prev.filter((msg) => msg.id !== id));
   }, []);
 
+  // ─── Export Chat ──────────────────────────────────────────────────────
+
+  const handleExportChat = useCallback(async () => {
+    if (messages.length === 0) {
+      new Notice("No messages to export.");
+      return;
+    }
+
+    // Build Markdown content
+    const lines: string[] = [];
+    const title = SessionStore.deriveTitle(messages);
+    const now = new Date();
+    const dateStr = now.toISOString().split("T")[0];
+
+    lines.push(`# ${title}`);
+    lines.push("");
+    lines.push(`> Exported from Pi Agent on ${now.toLocaleString()}`);
+    lines.push(`> Model: ${plugin.settings.modelId}`);
+    lines.push("");
+    lines.push("---");
+    lines.push("");
+
+    for (const msg of messages) {
+      const time = new Date(msg.timestamp).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+
+      if (msg.sender === USER_SENDER) {
+        lines.push(`## You  (${time})`);
+        lines.push("");
+        lines.push(msg.content);
+        lines.push("");
+      } else {
+        lines.push(`## Pi Agent  (${time})`);
+        lines.push("");
+
+        // Tool calls
+        if (msg.toolCalls && msg.toolCalls.length > 0) {
+          for (const tc of msg.toolCalls) {
+            lines.push(`> **${tc.displayName}**${tc.args?.command ? ` \`${tc.args.command}\`` : tc.args?.file_path ? ` \`${tc.args.file_path}\`` : ""}`);
+            if (tc.result) {
+              lines.push(">");
+              const trimmedResult = tc.result.length > 500
+                ? tc.result.slice(0, 500) + "...(truncated)"
+                : tc.result;
+              lines.push(`> \`\`\`\n> ${trimmedResult.split("\n").join("\n> ")}\n> \`\`\``);
+            }
+            lines.push("");
+          }
+        }
+
+        if (msg.content) {
+          lines.push(msg.content);
+          lines.push("");
+        }
+      }
+    }
+
+    // Create the note in vault
+    const sanitizedTitle = title.replace(/[\\/:*?"<>|]/g, "-").slice(0, 80);
+    let notePath = `Pi Agent - ${sanitizedTitle} (${dateStr}).md`;
+
+    // Avoid overwriting
+    let counter = 1;
+    while (app.vault.getAbstractFileByPath(notePath)) {
+      notePath = `Pi Agent - ${sanitizedTitle} (${dateStr}) ${counter}.md`;
+      counter++;
+    }
+
+    try {
+      await app.vault.create(notePath, lines.join("\n"));
+      new Notice(`Chat exported to "${notePath}"`);
+      // Open the created note
+      app.workspace.openLinkText(notePath, "", false);
+    } catch (error: any) {
+      new Notice(`Export failed: ${error.message}`);
+    }
+  }, [messages, plugin.settings.modelId, app]);
+
+  // ─── Listen for "Send Selection" from command palette ─────────────────
+
+  const handleSendMessageRef = useRef(handleSendMessage);
+  handleSendMessageRef.current = handleSendMessage;
+
+  useEffect(() => {
+    const handler = (text: string) => {
+      if (text && text.trim()) {
+        handleSendMessageRef.current(text.trim());
+      }
+    };
+    const ref = (app.workspace as any).on("pi-agent:send-text", handler);
+    return () => { app.workspace.offref(ref); };
+  }, [app]);
+
   // ─── Render ─────────────────────────────────────────────────────────
 
   const streamingToolCalls =
@@ -330,10 +425,12 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
       <ChatControls
         settings={plugin.settings}
         onNewChat={handleNewChat}
+        onExportChat={handleExportChat}
         onLoadSession={handleLoadSession}
         onDeleteSession={handleDeleteSession}
         sessions={sessions}
         currentSessionId={currentSessionId}
+        hasMessages={messages.length > 0}
       />
       <ChatMessages
         messages={messages}

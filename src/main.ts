@@ -1,4 +1,4 @@
-import { Modal, Notice, Plugin, Setting, WorkspaceLeaf } from "obsidian";
+import { Editor, MarkdownView, Modal, Notice, Plugin, Setting, WorkspaceLeaf } from "obsidian";
 import { CHAT_VIEWTYPE } from "@/constants";
 import { PiAgentView } from "@/components/PiAgentView";
 import { PiAgentSettingTab } from "@/settings/SettingsTab";
@@ -121,6 +121,41 @@ export default class PiAgentPlugin extends Plugin {
       name: "Install Skill from GitHub",
       callback: () => {
         new InstallSkillModal(this.app, this).open();
+      },
+    });
+
+    // ── Send selection to agent ───────────────────────────────────────
+
+    this.addCommand({
+      id: "send-selection",
+      name: "Send Selection to Pi Agent",
+      editorCallback: (editor: Editor, view: MarkdownView) => {
+        const selection = editor.getSelection();
+        if (!selection || !selection.trim()) {
+          new Notice("No text selected.");
+          return;
+        }
+
+        // Ensure the chat view is open, then send the text
+        this.activateView().then(() => {
+          // Small delay to ensure the React component has mounted
+          setTimeout(() => {
+            this.app.workspace.trigger("pi-agent:send-text", selection.trim());
+          }, 200);
+        });
+      },
+    });
+
+    this.addCommand({
+      id: "send-selection-with-prompt",
+      name: "Ask Pi Agent about Selection",
+      editorCallback: (editor: Editor, view: MarkdownView) => {
+        const selection = editor.getSelection();
+        if (!selection || !selection.trim()) {
+          new Notice("No text selected.");
+          return;
+        }
+        new AskAboutSelectionModal(this.app, this, selection.trim()).open();
       },
     });
 
@@ -692,6 +727,83 @@ class InstallSkillModal extends Modal {
         fs.copyFileSync(srcPath, destPath);
       }
     }
+  }
+
+  onClose(): void {
+    this.contentEl.empty();
+  }
+}
+
+// ─── Ask About Selection Modal ──────────────────────────────────────────
+
+class AskAboutSelectionModal extends Modal {
+  private plugin: PiAgentPlugin;
+  private selection: string;
+  private prompt = "";
+
+  constructor(app: import("obsidian").App, plugin: PiAgentPlugin, selection: string) {
+    super(app);
+    this.plugin = plugin;
+    this.selection = selection;
+  }
+
+  onOpen(): void {
+    const { contentEl } = this;
+    contentEl.empty();
+
+    contentEl.createEl("h2", { text: "Ask Pi Agent" });
+
+    // Show truncated selection preview
+    const preview = this.selection.length > 200
+      ? this.selection.slice(0, 200) + "..."
+      : this.selection;
+    const previewEl = contentEl.createEl("div", {
+      cls: "pi-confirm-command",
+    });
+    previewEl.createEl("code", { text: preview });
+    previewEl.style.maxHeight = "120px";
+    previewEl.style.overflow = "auto";
+    previewEl.style.whiteSpace = "pre-wrap";
+    previewEl.style.fontSize = "var(--font-smaller)";
+
+    new Setting(contentEl)
+      .setName("Your question or instruction")
+      .addTextArea((text) =>
+        text
+          .setPlaceholder("e.g. Summarize this, Translate to English, Explain...")
+          .onChange((value) => {
+            this.prompt = value;
+          })
+      );
+
+    new Setting(contentEl)
+      .addButton((btn) =>
+        btn
+          .setButtonText("Send")
+          .setCta()
+          .onClick(() => this.handleSend())
+      )
+      .addButton((btn) =>
+        btn.setButtonText("Cancel").onClick(() => this.close())
+      );
+  }
+
+  private handleSend(): void {
+    const prompt = this.prompt.trim();
+    if (!prompt) {
+      new Notice("Please enter a question or instruction.");
+      return;
+    }
+
+    const fullText = `${prompt}\n\n\`\`\`\n${this.selection}\n\`\`\``;
+
+    this.plugin.activateView().then(() => {
+      setTimeout(() => {
+        this.app.workspace.trigger("pi-agent:send-text", fullText);
+      }, 200);
+    });
+
+    this.close();
   }
 
   onClose(): void {

@@ -75,6 +75,6 @@ export const DEFAULT_SETTINGS: PiAgentSettings = {
   bashBlacklist: ["rm -rf /", "sudo rm", "mkfs", "dd if=", "> /dev/"],
   enabledTools: ["read", "bash", "edit", "write"],
   disabledSkills: [],
-  autoIncludeActiveNote: false,
+  autoIncludeActiveNote: true,
   showToolResults: true,
 };

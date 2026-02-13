@@ -95,6 +95,23 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const [selectedHintIndex, setSelectedHintIndex] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
+  // Track active note for auto-include indicator
+  const [activeNoteName, setActiveNoteName] = useState<string | null>(() => {
+    const note = getActiveNote(app);
+    return note ? note.name : null;
+  });
+  const [autoContextDismissed, setAutoContextDismissed] = useState(false);
+
+  useEffect(() => {
+    const updateActiveNote = () => {
+      const note = getActiveNote(app);
+      setActiveNoteName(note ? note.name : null);
+      setAutoContextDismissed(false); // Reset dismiss when note changes
+    };
+    const ref = app.workspace.on("active-leaf-change", updateActiveNote);
+    return () => { app.workspace.offref(ref); };
+  }, [app]);
+
   // Cache vault files (refreshed when input changes to @)
   const [vaultFiles, setVaultFiles] = useState<VaultFileInfo[]>([]);
   const vaultFilesLoadedRef = useRef(false);
@@ -414,6 +431,24 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         {isDragOver && (
           <div className="pi-agent-drop-overlay">
             Drop to reference note
+          </div>
+        )}
+        {/* Auto-include active note indicator */}
+        {settings.autoIncludeActiveNote && activeNoteName && !autoContextDismissed && (
+          <div className="pi-agent-auto-context-tag">
+            <NoteIcon />
+            <span className="pi-agent-auto-context-name">{activeNoteName}</span>
+            <span className="pi-agent-auto-context-badge">auto</span>
+            <button
+              className="pi-agent-auto-context-close"
+              onClick={() => setAutoContextDismissed(true)}
+              title="Dismiss auto-context for this message"
+              aria-label="Dismiss"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M18 6 6 18" /><path d="m6 6 12 12" />
+              </svg>
+            </button>
           </div>
         )}
         <textarea

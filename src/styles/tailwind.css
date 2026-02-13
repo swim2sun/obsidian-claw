@@ -65,6 +65,67 @@
   z-index: 5;
 }
 
+/* Auto-include active note indicator */
+.pi-agent-auto-context-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 8px 10px 2px;
+  padding: 2px 6px 2px 8px;
+  border-radius: 10px;
+  background-color: color-mix(in srgb, var(--interactive-accent) 10%, var(--background-primary));
+  border: 1px solid color-mix(in srgb, var(--interactive-accent) 25%, transparent);
+  font-size: var(--font-smallest);
+  color: var(--text-muted);
+  line-height: 1.4;
+  max-width: calc(100% - 20px);
+}
+
+.pi-agent-auto-context-tag svg {
+  flex-shrink: 0;
+  color: var(--interactive-accent);
+  opacity: 0.7;
+}
+
+.pi-agent-auto-context-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-normal);
+}
+
+.pi-agent-auto-context-badge {
+  flex-shrink: 0;
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--interactive-accent);
+  opacity: 0.7;
+  font-weight: 600;
+}
+
+.pi-agent-auto-context-close {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: none;
+  background: none;
+  color: var(--text-faint);
+  cursor: pointer;
+  padding: 0;
+  margin-left: 2px;
+  transition: color 0.15s, background-color 0.15s;
+}
+
+.pi-agent-auto-context-close:hover {
+  color: var(--text-normal);
+  background-color: color-mix(in srgb, var(--interactive-accent) 15%, transparent);
+}
+
 .pi-agent-textarea {
   display: block;
   width: 100%;
@@ -75,10 +136,15 @@
   color: var(--text-normal);
   font-size: var(--font-ui-small);
   font-family: var(--font-text);
-  padding: 10px 12px 4px;
+  padding: 8px 12px 4px;
   min-height: 38px;
   max-height: 200px;
   line-height: 1.5;
+}
+
+/* Reduce top padding when auto-context tag is shown above */
+.pi-agent-auto-context-tag + .pi-agent-textarea {
+  padding-top: 4px;
 }
 
 .pi-agent-textarea::placeholder {
