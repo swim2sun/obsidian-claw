@@ -16,6 +16,8 @@ import type { ToolDefinition, ToolResult } from "@/tools/types";
 import { createTools, type CreateToolsOptions } from "@/tools/index";
 import { LLMService } from "@/services/LLMService";
 import { showBashConfirmation } from "@/components/BashConfirmModal";
+import type { Skill } from "@/skills/types";
+import { expandSkillCommand, formatSkillsForPrompt } from "@/skills/SkillsLoader";
 import type {
   AgentConversationMessage,
   AssistantMessage,
@@ -35,16 +37,19 @@ export class AgentService {
   private tools: ToolDefinition[] = [];
   private abortController: AbortController | null = null;
   private listener: AgentEventListener;
+  private skills: Skill[];
 
   constructor(
     settings: PiAgentSettings,
     app: App,
     listener: AgentEventListener,
+    skills: Skill[] = [],
     onCredentialsUpdated?: (credentials: AntigravityCredentials) => void
   ) {
     this.settings = settings;
     this.app = app;
     this.listener = listener;
+    this.skills = skills;
     this.llmService = new LLMService(settings, onCredentialsUpdated);
     this.initTools();
   }
@@ -98,10 +103,13 @@ export class AgentService {
     userContent: string,
     history: AgentConversationMessage[]
   ): Promise<AgentConversationMessage[]> {
+    // Expand /skill: commands before sending to LLM
+    const expandedContent = expandSkillCommand(userContent, this.skills);
+
     // Create a copy of the history to avoid mutation
     const conversation: AgentConversationMessage[] = [
       ...history,
-      { role: "user", content: userContent },
+      { role: "user", content: expandedContent },
     ];
 
     // Create abort controller
@@ -113,6 +121,13 @@ export class AgentService {
     try {
       const vaultPath = this.getVaultPath();
       let turnIndex = 0;
+
+      // Generate skills prompt (only if read tool is available, same guard as pi-mono)
+      const hasReadTool = this.tools.some((t) => t.name === "read");
+      const skillsPrompt =
+        hasReadTool && this.skills.length > 0
+          ? formatSkillsForPrompt(this.skills)
+          : undefined;
 
       while (turnIndex < MAX_TURNS) {
         if (signal.aborted) throw new Error("Agent was aborted");
@@ -135,7 +150,8 @@ export class AgentService {
                 this.emit({ type: "tool_call_start", toolCall });
               },
             },
-            signal
+            signal,
+            skillsPrompt
           );
         } catch (llmError: any) {
           // LLM call failed — log and add error to conversation so the

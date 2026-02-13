@@ -201,12 +201,19 @@ export class LLMService {
     tools: ToolDefinition[],
     cwd: string,
     callbacks: StreamCallbacks,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    /** Additional prompt section to append (e.g. skills) */
+    additionalSystemPrompt?: string
   ): Promise<LLMResponse> {
-    const systemPrompt = (this.settings.systemPrompt || DEFAULT_SYSTEM_PROMPT).replace(
+    let systemPrompt = (this.settings.systemPrompt || DEFAULT_SYSTEM_PROMPT).replace(
       "{{cwd}}",
       cwd
     );
+
+    // Append additional system prompt content (skills, etc.)
+    if (additionalSystemPrompt) {
+      systemPrompt += additionalSystemPrompt;
+    }
 
     const { provider, modelId, apiKey } = this.settings;
 

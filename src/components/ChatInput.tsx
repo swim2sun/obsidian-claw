@@ -1,6 +1,7 @@
 import * as React from "react";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { PiAgentSettings } from "@/types";
+import type { Skill } from "@/skills/types";
 
 // ─── Icons ────────────────────────────────────────────────────────────────
 
@@ -41,6 +42,7 @@ interface ChatInputProps {
   onStop: () => void;
   isLoading: boolean;
   settings: PiAgentSettings;
+  skills?: Skill[];
 }
 
 export const ChatInput: React.FC<ChatInputProps> = ({
@@ -48,28 +50,84 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   onStop,
   isLoading,
   settings,
+  skills = [],
 }) => {
   const [input, setInput] = useState("");
+  const [showSkillHints, setShowSkillHints] = useState(false);
+  const [selectedHintIndex, setSelectedHintIndex] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Filter skills that match current input
+  const skillHints = useMemo(() => {
+    if (!input.startsWith("/skill:") || skills.length === 0) return [];
+    const query = input.slice(7).toLowerCase(); // After "/skill:"
+    // Don't show hints if there's already a space (args part)
+    if (query.includes(" ")) return [];
+    return skills.filter((s) => s.name.toLowerCase().startsWith(query));
+  }, [input, skills]);
+
+  // Show/hide hints based on input
+  React.useEffect(() => {
+    setShowSkillHints(skillHints.length > 0);
+    setSelectedHintIndex(0);
+  }, [skillHints]);
 
   const handleSend = useCallback(() => {
     if (input.trim() && !isLoading) {
       onSend(input);
       setInput("");
+      setShowSkillHints(false);
       if (textareaRef.current) {
         textareaRef.current.style.height = "auto";
       }
     }
   }, [input, isLoading, onSend]);
 
+  const selectSkillHint = useCallback(
+    (skill: Skill) => {
+      setInput(`/skill:${skill.name} `);
+      setShowSkillHints(false);
+      textareaRef.current?.focus();
+    },
+    []
+  );
+
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+      // Handle hint navigation
+      if (showSkillHints && skillHints.length > 0) {
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          setSelectedHintIndex((prev) =>
+            prev < skillHints.length - 1 ? prev + 1 : 0
+          );
+          return;
+        }
+        if (e.key === "ArrowUp") {
+          e.preventDefault();
+          setSelectedHintIndex((prev) =>
+            prev > 0 ? prev - 1 : skillHints.length - 1
+          );
+          return;
+        }
+        if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) {
+          e.preventDefault();
+          selectSkillHint(skillHints[selectedHintIndex]);
+          return;
+        }
+        if (e.key === "Escape") {
+          e.preventDefault();
+          setShowSkillHints(false);
+          return;
+        }
+      }
+
       if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
         handleSend();
       }
     },
-    [handleSend]
+    [handleSend, showSkillHints, skillHints, selectedHintIndex, selectSkillHint]
   );
 
   const handleInput = useCallback(
@@ -94,6 +152,29 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
   return (
     <div className="pi-agent-input">
+      {/* Skill autocomplete hints */}
+      {showSkillHints && (
+        <div className="pi-agent-skill-hints">
+          {skillHints.map((skill, index) => (
+            <div
+              key={skill.name}
+              className={`pi-agent-skill-hint ${
+                index === selectedHintIndex ? "selected" : ""
+              }`}
+              onClick={() => selectSkillHint(skill)}
+              onMouseEnter={() => setSelectedHintIndex(index)}
+            >
+              <span className="pi-agent-skill-hint-name">
+                /skill:{skill.name}
+              </span>
+              <span className="pi-agent-skill-hint-desc">
+                {skill.description}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* Input container with border */}
       <div className="pi-agent-input-container">
         <textarea
@@ -101,7 +182,11 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           value={input}
           onChange={handleInput}
           onKeyDown={handleKeyDown}
-          placeholder="Ask Pi Agent anything..."
+          placeholder={
+            skills.length > 0
+              ? "Ask anything... (type /skill: for skills)"
+              : "Ask Pi Agent anything..."
+          }
           className="pi-agent-textarea"
           rows={1}
           disabled={isLoading}

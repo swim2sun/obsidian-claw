@@ -2,6 +2,7 @@ import { App, Notice, Platform, PluginSettingTab, Setting } from "obsidian";
 import type PiAgentPlugin from "@/main";
 import { loginAntigravity } from "@/services/AntigravityOAuth";
 import { PROVIDER_MODELS, DEFAULT_MODELS } from "@/constants";
+import { createSkillTemplate, SKILLS_DIR } from "@/skills/SkillsLoader";
 
 export class PiAgentSettingTab extends PluginSettingTab {
   plugin: PiAgentPlugin;
@@ -205,6 +206,145 @@ export class PiAgentSettingTab extends PluginSettingTab {
               await this.plugin.saveSettings();
             })
         );
+    }
+
+    // --- Skills Section ---
+    this.displaySkillsSettings(containerEl);
+  }
+
+  // ─── Skills Settings ─────────────────────────────────────────────────
+
+  private displaySkillsSettings(containerEl: HTMLElement): void {
+    containerEl.createEl("h2", { text: "Skills" });
+
+    const skills = this.plugin.skills;
+    const diagnostics = this.plugin.skillDiagnostics;
+
+    // Info text
+    const infoEl = containerEl.createEl("p", {
+      cls: "setting-item-description",
+    });
+    infoEl.style.marginBottom = "12px";
+    infoEl.innerHTML =
+      `Skills are Markdown files in <code>${SKILLS_DIR}/</code> that provide specialized instructions for tasks. ` +
+      `The agent sees skill descriptions in its system prompt and can read the full skill file when relevant. ` +
+      `You can also invoke a skill directly by typing <code>/skill:name</code> in the chat.`;
+
+    if (skills.length === 0) {
+      // No skills — show empty state + create button
+      new Setting(containerEl)
+        .setName("No skills loaded")
+        .setDesc(
+          `Create a .pi/skills/ directory in your vault and add Markdown files with YAML frontmatter (name, description).`
+        )
+        .addButton((button) =>
+          button
+            .setButtonText("Create Example Skill")
+            .setCta()
+            .onClick(async () => {
+              await this.createExampleSkill();
+            })
+        );
+    } else {
+      // List loaded skills with enable/disable toggle
+      for (const skill of skills) {
+        const isDisabled = this.plugin.settings.disabledSkills.includes(skill.name);
+
+        new Setting(containerEl)
+          .setName(skill.name)
+          .setDesc(
+            `${skill.description}\n` +
+            `File: ${skill.filePath}`
+          )
+          .addToggle((toggle) =>
+            toggle
+              .setValue(!isDisabled)
+              .setTooltip(isDisabled ? "Enable skill" : "Disable skill")
+              .onChange(async (enabled: boolean) => {
+                if (enabled) {
+                  this.plugin.settings.disabledSkills =
+                    this.plugin.settings.disabledSkills.filter(
+                      (n: string) => n !== skill.name
+                    );
+                } else {
+                  if (!this.plugin.settings.disabledSkills.includes(skill.name)) {
+                    this.plugin.settings.disabledSkills.push(skill.name);
+                  }
+                }
+                await this.plugin.saveSettings();
+                this.plugin.reloadSkills();
+                this.display();
+              })
+          );
+      }
+
+      // Create new skill button
+      new Setting(containerEl)
+        .addButton((button) =>
+          button
+            .setButtonText("Create New Skill")
+            .onClick(async () => {
+              await this.createExampleSkill();
+            })
+        )
+        .addButton((button) =>
+          button
+            .setButtonText("Reload Skills")
+            .onClick(() => {
+              this.plugin.reloadSkills();
+              this.display();
+              new Notice(
+                `Loaded ${this.plugin.skills.length} skill(s).`
+              );
+            })
+        );
+    }
+
+    // Show diagnostics/warnings
+    if (diagnostics.length > 0) {
+      const warningsEl = containerEl.createEl("div");
+      warningsEl.style.marginTop = "8px";
+      warningsEl.style.padding = "8px 12px";
+      warningsEl.style.borderRadius = "4px";
+      warningsEl.style.backgroundColor = "var(--background-modifier-error)";
+      warningsEl.style.fontSize = "var(--font-smallest)";
+
+      warningsEl.createEl("strong", { text: "Skill Warnings:" });
+      const list = warningsEl.createEl("ul");
+      list.style.margin = "4px 0 0 0";
+      list.style.paddingLeft = "16px";
+
+      for (const d of diagnostics) {
+        list.createEl("li", {
+          text: `${d.path}: ${d.message}`,
+        });
+      }
+    }
+  }
+
+  private async createExampleSkill(): Promise<void> {
+    const vaultPath = (this.app.vault.adapter as any).basePath || "";
+    if (!vaultPath) {
+      new Notice("Cannot determine vault path.");
+      return;
+    }
+
+    const path = require("node:path") as typeof import("node:path");
+    const name = "example-skill";
+    const skillDir = path.join(vaultPath, SKILLS_DIR, name);
+
+    try {
+      createSkillTemplate(
+        skillDir,
+        name,
+        "An example skill. Edit this description to match your use case."
+      );
+      this.plugin.reloadSkills();
+      this.display();
+      new Notice(`Created skill "${name}" at ${SKILLS_DIR}/${name}/SKILL.md`);
+    } catch (error: any) {
+      console.error("[Pi Agent] Failed to create skill:", error);
+      new Notice(`Failed to create skill: ${error.message}`);
     }
   }
 

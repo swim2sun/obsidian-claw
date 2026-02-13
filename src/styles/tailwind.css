@@ -636,6 +636,52 @@
   background-color: color-mix(in srgb, var(--text-error) 5%, var(--background-primary));
 }
 
+/* ─── Skill Autocomplete Hints ─────────────────────────────────────────── */
+
+.pi-agent-skill-hints {
+  position: relative;
+  background-color: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  margin: 0 8px 4px 8px;
+  max-height: 200px;
+  overflow-y: auto;
+  z-index: 10;
+}
+
+.pi-agent-skill-hint {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 10px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.pi-agent-skill-hint:last-child {
+  border-bottom: none;
+}
+
+.pi-agent-skill-hint:hover,
+.pi-agent-skill-hint.selected {
+  background-color: var(--background-modifier-hover);
+}
+
+.pi-agent-skill-hint-name {
+  font-family: var(--font-monospace);
+  font-size: calc(var(--font-text-size) - 2px);
+  color: var(--text-accent);
+  font-weight: 500;
+}
+
+.pi-agent-skill-hint-desc {
+  font-size: calc(var(--font-text-size) - 3px);
+  color: var(--text-muted);
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* ─── Responsive / Mobile ──────────────────────────────────────────────── */
 
 @media screen and (max-width: 768px) {

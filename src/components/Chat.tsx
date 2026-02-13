@@ -133,6 +133,7 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
         plugin.settings,
         app,
         handleAgentEvent,
+        plugin.skills,
         async (updatedCredentials) => {
           plugin.settings.antigravityCredentials = updatedCredentials;
           await plugin.saveSettings();
@@ -268,6 +269,7 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
         onStop={handleStopGeneration}
         isLoading={isLoading}
         settings={plugin.settings}
+        skills={plugin.skills}
       />
     </div>
   );

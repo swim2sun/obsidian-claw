@@ -53,6 +53,9 @@ export interface PiAgentSettings {
   // Tool settings
   enabledTools: string[];
 
+  // Skills settings
+  disabledSkills: string[];
+
   // UI settings
   showToolResults: boolean;
 }
@@ -68,5 +71,6 @@ export const DEFAULT_SETTINGS: PiAgentSettings = {
   bashTimeout: 30000,
   bashBlacklist: ["rm -rf /", "sudo rm", "mkfs", "dd if=", "> /dev/"],
   enabledTools: ["read", "bash", "edit", "write"],
+  disabledSkills: [],
   showToolResults: true,
 };
