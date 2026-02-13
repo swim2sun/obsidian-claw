@@ -198,8 +198,9 @@
 .pi-agent-model-picker-bottom {
   bottom: 100%;
   top: auto;
-  margin-bottom: 4px;
+  margin-bottom: 6px;
   margin-top: 0;
+  z-index: 200;
 }
 
 /* Action button in input footer (image, etc.) */
@@ -243,9 +244,13 @@
   width: 56px;
   height: 56px;
   border-radius: 6px;
-  overflow: hidden;
   border: 1px solid var(--background-modifier-border);
   flex-shrink: 0;
+  overflow: visible;
+}
+
+.pi-agent-image-thumb img {
+  border-radius: 5px;
 }
 
 .pi-agent-image-thumb img {
@@ -256,20 +261,32 @@
 
 .pi-agent-image-thumb-remove {
   position: absolute;
-  top: 2px;
-  right: 2px;
-  width: 16px;
-  height: 16px;
+  top: -4px;
+  right: -4px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   background: var(--background-primary);
   border: 1px solid var(--background-modifier-border);
   color: var(--text-muted);
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  padding: 0;
   opacity: 0;
   transition: opacity 0.15s;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+.pi-agent-image-thumb-remove svg {
+  display: block;
+  flex-shrink: 0;
+}
+
+.pi-agent-image-thumb-remove:hover {
+  color: var(--text-error);
+  background: var(--background-primary);
 }
 
 .pi-agent-image-thumb:hover .pi-agent-image-thumb-remove {
@@ -290,6 +307,13 @@
   border-radius: 6px;
   border: 1px solid var(--background-modifier-border);
   object-fit: contain;
+}
+
+.pi-agent-input-hint-text {
+  font-size: var(--font-smallest);
+  color: var(--text-faint);
+  white-space: nowrap;
+  margin-left: 2px;
 }
 
 .pi-agent-input-status {

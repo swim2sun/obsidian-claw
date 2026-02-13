@@ -672,11 +672,16 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             <button
               className="pi-agent-footer-action-btn"
               onClick={() => fileInputRef.current?.click()}
-              title="Attach image"
+              title="Attach image (or paste Ctrl+V)"
               aria-label="Attach image"
             >
               <ImageIcon />
             </button>
+
+            {/* Keyboard hint */}
+            <span className="pi-agent-input-hint-text">
+              Enter ↵ send
+            </span>
           </div>
 
           {/* Right side: send/stop */}
