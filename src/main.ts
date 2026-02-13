@@ -191,12 +191,14 @@ export default class PiAgentPlugin extends Plugin {
         if (selection && selection.trim()) {
           menu.addItem((item) => {
             item
-              .setTitle("Send to Pi Agent")
+              .setTitle("Insert into Pi Agent")
               .setIcon("bot")
               .onClick(() => {
+                // Insert selected text into the chat input (wrapped in code block)
+                const insertText = "```\n" + selection.trim() + "\n```\n";
                 this.activateView().then(() => {
                   setTimeout(() => {
-                    this.app.workspace.trigger("pi-agent:send-text", selection.trim());
+                    this.app.workspace.trigger("pi-agent:insert-text", insertText);
                   }, 200);
                 });
               });
@@ -214,19 +216,19 @@ export default class PiAgentPlugin extends Plugin {
       })
     );
 
-    // File explorer right-click menu: "Analyze with Pi Agent"
+    // File explorer right-click menu: "Reference in Pi Agent"
     this.registerEvent(
       this.app.workspace.on("file-menu", (menu, file) => {
         if (file.path.endsWith(".md")) {
           menu.addItem((item) => {
             item
-              .setTitle("Send to Pi Agent")
+              .setTitle("Reference in Pi Agent")
               .setIcon("bot")
               .onClick(async () => {
                 const refText = `@[[${file.path.replace(/\.md$/, "")}]] `;
                 this.activateView().then(() => {
                   setTimeout(() => {
-                    this.app.workspace.trigger("pi-agent:send-text", refText);
+                    this.app.workspace.trigger("pi-agent:insert-text", refText);
                   }, 200);
                 });
               });

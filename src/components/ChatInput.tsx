@@ -217,11 +217,32 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
   // Listen for focus-input event from command palette
   useEffect(() => {
-    const handler = () => {
+    const handleFocus = () => {
       textareaRef.current?.focus();
     };
-    const ref = (app.workspace as any).on("pi-agent:focus-input", handler);
-    return () => { app.workspace.offref(ref); };
+    const handleInsert = (text: string) => {
+      if (text) {
+        setInput((prev) => {
+          const prefix = prev && !prev.endsWith(" ") && !prev.endsWith("\n") ? prev + " " : prev;
+          return prefix + text;
+        });
+        textareaRef.current?.focus();
+        // Auto-resize after inserting
+        setTimeout(() => {
+          if (textareaRef.current) {
+            textareaRef.current.style.height = "auto";
+            textareaRef.current.style.height = Math.min(textareaRef.current.scrollHeight, 200) + "px";
+          }
+        }, 50);
+      }
+    };
+
+    const ref1 = (app.workspace as any).on("pi-agent:focus-input", handleFocus);
+    const ref2 = (app.workspace as any).on("pi-agent:insert-text", handleInsert);
+    return () => {
+      app.workspace.offref(ref1);
+      app.workspace.offref(ref2);
+    };
   }, [app]);
 
   // Invalidate vault files cache periodically
