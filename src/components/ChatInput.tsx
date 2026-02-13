@@ -215,6 +215,15 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     setSelectedHintIndex(0);
   }, [hints]);
 
+  // Listen for focus-input event from command palette
+  useEffect(() => {
+    const handler = () => {
+      textareaRef.current?.focus();
+    };
+    const ref = (app.workspace as any).on("pi-agent:focus-input", handler);
+    return () => { app.workspace.offref(ref); };
+  }, [app]);
+
   // Invalidate vault files cache periodically
   useEffect(() => {
     const interval = setInterval(() => {

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PiAgentSettings } from "@/types";
 import type { SessionSummary } from "@/services/SessionStore";
 
@@ -40,6 +40,22 @@ const ExportIcon: React.FC = () => (
   </svg>
 );
 
+const SearchIcon: React.FC<{ size?: number }> = ({ size = 14 }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24"
+    fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="11" cy="11" r="8" />
+    <path d="m21 21-4.3-4.3" />
+  </svg>
+);
+
+const PencilSmallIcon: React.FC = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24"
+    fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+    <path d="m15 5 4 4" />
+  </svg>
+);
+
 // ─── Component ────────────────────────────────────────────────────────────
 
 interface ChatControlsProps {
@@ -48,6 +64,7 @@ interface ChatControlsProps {
   onExportChat: () => void;
   onLoadSession: (sessionId: string) => void;
   onDeleteSession: (sessionId: string) => void;
+  onRenameSession: (sessionId: string, newTitle: string) => void;
   sessions: SessionSummary[];
   currentSessionId?: string;
   hasMessages: boolean;
@@ -59,11 +76,17 @@ export const ChatControls: React.FC<ChatControlsProps> = ({
   onExportChat,
   onLoadSession,
   onDeleteSession,
+  onRenameSession,
   sessions,
   currentSessionId,
   hasMessages,
 }) => {
   const [showHistory, setShowHistory] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const editInputRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
   const isAntigravity = settings.provider === "antigravity";
@@ -105,6 +128,44 @@ export const ChatControls: React.FC<ChatControlsProps> = ({
     },
     [onDeleteSession]
   );
+
+  const handleStartRename = useCallback(
+    (e: React.MouseEvent, session: SessionSummary) => {
+      e.stopPropagation();
+      setEditingSessionId(session.id);
+      setEditTitle(session.title);
+      setTimeout(() => editInputRef.current?.focus(), 50);
+    },
+    []
+  );
+
+  const handleSubmitRename = useCallback(() => {
+    if (editingSessionId && editTitle.trim()) {
+      onRenameSession(editingSessionId, editTitle.trim());
+    }
+    setEditingSessionId(null);
+  }, [editingSessionId, editTitle, onRenameSession]);
+
+  const handleCancelRename = useCallback(() => {
+    setEditingSessionId(null);
+  }, []);
+
+  // Filter sessions by search query
+  const filteredSessions = useMemo(() => {
+    if (!searchQuery.trim()) return sessions;
+    const q = searchQuery.toLowerCase();
+    return sessions.filter((s) => s.title.toLowerCase().includes(q));
+  }, [sessions, searchQuery]);
+
+  // Focus search input when panel opens
+  useEffect(() => {
+    if (showHistory) {
+      setTimeout(() => searchInputRef.current?.focus(), 100);
+    } else {
+      setSearchQuery("");
+      setEditingSessionId(null);
+    }
+  }, [showHistory]);
 
   const formatTime = (ts: number): string => {
     const date = new Date(ts);
@@ -176,36 +237,83 @@ export const ChatControls: React.FC<ChatControlsProps> = ({
             <span className="pi-agent-history-count">{sessions.length}</span>
           </div>
 
+          {/* Search bar */}
+          {sessions.length > 0 && (
+            <div className="pi-agent-history-search">
+              <SearchIcon size={12} />
+              <input
+                ref={searchInputRef}
+                type="text"
+                className="pi-agent-history-search-input"
+                placeholder="Search chats..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+          )}
+
           {sessions.length === 0 ? (
             <div className="pi-agent-history-empty">
               No previous chats
             </div>
+          ) : filteredSessions.length === 0 ? (
+            <div className="pi-agent-history-empty">
+              No chats matching "{searchQuery}"
+            </div>
           ) : (
             <div className="pi-agent-history-list">
-              {sessions.map((session) => (
+              {filteredSessions.map((session) => (
                 <div
                   key={session.id}
                   className={`pi-agent-history-item ${
                     session.id === currentSessionId ? "active" : ""
                   }`}
-                  onClick={() => handleLoadSession(session.id)}
+                  onClick={() => editingSessionId !== session.id && handleLoadSession(session.id)}
                 >
                   <div className="pi-agent-history-item-content">
-                    <span className="pi-agent-history-title">
-                      {session.title}
-                    </span>
+                    {editingSessionId === session.id ? (
+                      <input
+                        ref={editInputRef}
+                        type="text"
+                        className="pi-agent-history-rename-input"
+                        value={editTitle}
+                        onChange={(e) => setEditTitle(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") handleSubmitRename();
+                          if (e.key === "Escape") handleCancelRename();
+                        }}
+                        onBlur={handleSubmitRename}
+                        onClick={(e) => e.stopPropagation()}
+                      />
+                    ) : (
+                      <span className="pi-agent-history-title">
+                        {session.title}
+                      </span>
+                    )}
                     <span className="pi-agent-history-meta">
                       {formatTime(session.updatedAt)} · {session.messageCount} msg
                     </span>
                   </div>
-                  <button
-                    className="pi-agent-history-delete"
-                    onClick={(e) => handleDeleteSession(e, session.id)}
-                    title="Delete session"
-                    aria-label="Delete session"
-                  >
-                    <TrashIcon />
-                  </button>
+                  <div className="pi-agent-history-actions">
+                    {editingSessionId !== session.id && (
+                      <button
+                        className="pi-agent-history-action-btn"
+                        onClick={(e) => handleStartRename(e, session)}
+                        title="Rename session"
+                        aria-label="Rename session"
+                      >
+                        <PencilSmallIcon />
+                      </button>
+                    )}
+                    <button
+                      className="pi-agent-history-delete"
+                      onClick={(e) => handleDeleteSession(e, session.id)}
+                      title="Delete session"
+                      aria-label="Delete session"
+                    >
+                      <TrashIcon />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>

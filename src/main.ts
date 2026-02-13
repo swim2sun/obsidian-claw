@@ -42,8 +42,31 @@ export default class PiAgentPlugin extends Plugin {
       id: "new-chat",
       name: "New Chat",
       callback: () => {
-        this.activateView();
-        // TODO: Send new chat event
+        this.activateView().then(() => {
+          setTimeout(() => {
+            this.app.workspace.trigger("pi-agent:new-chat");
+          }, 200);
+        });
+      },
+    });
+
+    this.addCommand({
+      id: "export-chat",
+      name: "Export Chat as Note",
+      callback: () => {
+        this.app.workspace.trigger("pi-agent:export-chat");
+      },
+    });
+
+    this.addCommand({
+      id: "focus-chat-input",
+      name: "Focus Chat Input",
+      callback: () => {
+        this.activateView().then(() => {
+          setTimeout(() => {
+            this.app.workspace.trigger("pi-agent:focus-input");
+          }, 200);
+        });
       },
     });
 

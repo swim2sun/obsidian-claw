@@ -320,6 +320,14 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
     setMessages((prev) => prev.filter((msg) => msg.id !== id));
   }, []);
 
+  const handleRenameSession = useCallback(
+    (sessionId: string, newTitle: string) => {
+      sessionStore.renameSession(sessionId, newTitle);
+      refreshSessions();
+    },
+    [sessionStore, refreshSessions]
+  );
+
   // ─── Export Chat ──────────────────────────────────────────────────────
 
   const handleExportChat = useCallback(async () => {
@@ -406,14 +414,27 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
   handleSendMessageRef.current = handleSendMessage;
 
   useEffect(() => {
-    const handler = (text: string) => {
+    const handleSendText = (text: string) => {
       if (text && text.trim()) {
         handleSendMessageRef.current(text.trim());
       }
     };
-    const ref = (app.workspace as any).on("pi-agent:send-text", handler);
-    return () => { app.workspace.offref(ref); };
-  }, [app]);
+    const handleNewChatEvent = () => {
+      handleNewChat();
+    };
+    const handleExportEvent = () => {
+      handleExportChat();
+    };
+
+    const ref1 = (app.workspace as any).on("pi-agent:send-text", handleSendText);
+    const ref2 = (app.workspace as any).on("pi-agent:new-chat", handleNewChatEvent);
+    const ref3 = (app.workspace as any).on("pi-agent:export-chat", handleExportEvent);
+    return () => {
+      app.workspace.offref(ref1);
+      app.workspace.offref(ref2);
+      app.workspace.offref(ref3);
+    };
+  }, [app, handleNewChat, handleExportChat]);
 
   // ─── Retry & Edit ──────────────────────────────────────────────────
 
@@ -507,6 +528,7 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
         onExportChat={handleExportChat}
         onLoadSession={handleLoadSession}
         onDeleteSession={handleDeleteSession}
+        onRenameSession={handleRenameSession}
         sessions={sessions}
         currentSessionId={currentSessionId}
         hasMessages={messages.length > 0}
