@@ -75,6 +75,23 @@ const RefreshIcon: React.FC<{ size?: number }> = ({ size = 14 }) => (
   </svg>
 );
 
+const PencilIcon: React.FC<{ size?: number }> = ({ size = 14 }) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+    <path d="m15 5 4 4" />
+  </svg>
+);
+
 // ─── MessageContent: renders markdown for AI, plain text for user ─────────
 
 const MessageContent: React.FC<{
@@ -134,6 +151,8 @@ interface ChatSingleMessageProps {
   app: App;
   isStreaming: boolean;
   onDelete?: () => void;
+  onRetry?: () => void;
+  onEdit?: (newContent: string) => void;
 }
 
 const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
@@ -141,8 +160,13 @@ const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
   app,
   isStreaming,
   onDelete,
+  onRetry,
+  onEdit,
 }) => {
   const [isCopied, setIsCopied] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editContent, setEditContent] = useState(message.content);
+  const editRef = useRef<HTMLTextAreaElement>(null);
 
   const handleCopy = useCallback(() => {
     if (!navigator.clipboard || !navigator.clipboard.writeText) return;
@@ -152,6 +176,33 @@ const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
       setTimeout(() => setIsCopied(false), 2000);
     });
   }, [message.content]);
+
+  const handleStartEdit = useCallback(() => {
+    setEditContent(message.content);
+    setIsEditing(true);
+  }, [message.content]);
+
+  const handleCancelEdit = useCallback(() => {
+    setIsEditing(false);
+    setEditContent(message.content);
+  }, [message.content]);
+
+  const handleSubmitEdit = useCallback(() => {
+    const trimmed = editContent.trim();
+    if (trimmed && onEdit) {
+      onEdit(trimmed);
+    }
+    setIsEditing(false);
+  }, [editContent, onEdit]);
+
+  // Auto-focus and auto-resize textarea when editing
+  useEffect(() => {
+    if (isEditing && editRef.current) {
+      editRef.current.focus();
+      editRef.current.style.height = "auto";
+      editRef.current.style.height = Math.min(editRef.current.scrollHeight, 200) + "px";
+    }
+  }, [isEditing]);
 
   const isUser = message.sender === USER_SENDER;
   const isError = message.isErrorMessage;
@@ -167,8 +218,44 @@ const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
         <ToolCallBanner toolCalls={message.toolCalls} />
       )}
 
-      {/* Message content */}
-      {isError ? (
+      {/* Message content — or edit mode */}
+      {isEditing ? (
+        <div className="pi-agent-edit-container">
+          <textarea
+            ref={editRef}
+            className="pi-agent-edit-textarea"
+            value={editContent}
+            onChange={(e) => {
+              setEditContent(e.target.value);
+              e.target.style.height = "auto";
+              e.target.style.height = Math.min(e.target.scrollHeight, 200) + "px";
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                handleSubmitEdit();
+              }
+              if (e.key === "Escape") {
+                handleCancelEdit();
+              }
+            }}
+          />
+          <div className="pi-agent-edit-actions">
+            <button
+              className="pi-agent-edit-btn primary"
+              onClick={handleSubmitEdit}
+            >
+              Send
+            </button>
+            <button
+              className="pi-agent-edit-btn"
+              onClick={handleCancelEdit}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : isError ? (
         <div className="pi-agent-error-message">{message.content}</div>
       ) : (
         <MessageContent
@@ -179,8 +266,8 @@ const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
         />
       )}
 
-      {/* Footer: timestamp + action buttons (hidden during streaming) */}
-      {!isStreaming && (
+      {/* Footer: timestamp + action buttons (hidden during streaming/editing) */}
+      {!isStreaming && !isEditing && (
         <div className="tw-flex tw-items-center tw-justify-between tw-mt-1">
           <span
             className="tw-text-faint"
@@ -191,6 +278,30 @@ const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
 
           {/* Action buttons — visible on hover */}
           <div className="pi-agent-message-actions">
+            {/* Retry (for error messages only) */}
+            {isError && onRetry && (
+              <button
+                onClick={onRetry}
+                className="pi-agent-action-btn"
+                title="Retry"
+                aria-label="Retry"
+              >
+                <RefreshIcon />
+              </button>
+            )}
+
+            {/* Edit (for user messages only) */}
+            {isUser && onEdit && (
+              <button
+                onClick={handleStartEdit}
+                className="pi-agent-action-btn"
+                title="Edit & resend"
+                aria-label="Edit message"
+              >
+                <PencilIcon />
+              </button>
+            )}
+
             {/* Copy */}
             <button
               onClick={handleCopy}
@@ -237,10 +348,12 @@ interface ChatMessagesProps {
   isLoading: boolean;
   app: App;
   onDeleteMessage?: (id: string) => void;
+  onRetry?: () => void;
+  onEditMessage?: (messageId: string, newContent: string) => void;
 }
 
 export const ChatMessages = memo<ChatMessagesProps>(
-  ({ messages, currentStreamingText, currentStreamingToolCalls, isLoading, app, onDeleteMessage }) => {
+  ({ messages, currentStreamingText, currentStreamingToolCalls, isLoading, app, onDeleteMessage, onRetry, onEditMessage }) => {
     const scrollContainerRef = useRef<HTMLDivElement>(null);
     const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -290,7 +403,7 @@ export const ChatMessages = memo<ChatMessagesProps>(
         ref={scrollContainerRef}
         className="pi-agent-messages"
       >
-        {messages.map((message) => (
+        {messages.map((message, index) => (
           <ChatSingleMessage
             key={message.id}
             message={message}
@@ -299,6 +412,18 @@ export const ChatMessages = memo<ChatMessagesProps>(
             onDelete={
               onDeleteMessage
                 ? () => onDeleteMessage(message.id)
+                : undefined
+            }
+            onRetry={
+              // Show retry on the last error message only
+              message.isErrorMessage && index === messages.length - 1 && onRetry
+                ? onRetry
+                : undefined
+            }
+            onEdit={
+              // Allow editing user messages (not during loading)
+              message.sender === USER_SENDER && onEditMessage && !isLoading
+                ? (newContent: string) => onEditMessage(message.id, newContent)
                 : undefined
             }
           />

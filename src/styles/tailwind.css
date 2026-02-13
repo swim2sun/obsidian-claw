@@ -402,6 +402,62 @@
   color: var(--text-success);
 }
 
+/* ─── Edit Message ─────────────────────────────────────────────────────── */
+
+.pi-agent-edit-container {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pi-agent-edit-textarea {
+  width: 100%;
+  border: 1px solid var(--interactive-accent);
+  border-radius: var(--radius-s);
+  background-color: var(--background-primary);
+  color: var(--text-normal);
+  font-size: calc(var(--font-text-size) - 2px);
+  font-family: var(--font-text);
+  padding: 8px 10px;
+  resize: none;
+  min-height: 38px;
+  max-height: 200px;
+  outline: none;
+  line-height: 1.5;
+}
+
+.pi-agent-edit-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.pi-agent-edit-btn {
+  padding: 4px 12px;
+  border-radius: var(--radius-s);
+  font-size: var(--font-ui-smaller);
+  border: 1px solid var(--background-modifier-border);
+  background-color: var(--background-secondary);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.pi-agent-edit-btn:hover {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.pi-agent-edit-btn.primary {
+  background-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+  border-color: var(--interactive-accent);
+}
+
+.pi-agent-edit-btn.primary:hover {
+  background-color: var(--interactive-accent-hover);
+}
+
 /* ─── Empty State ──────────────────────────────────────────────────────── */
 
 .pi-agent-empty-state {

@@ -415,6 +415,85 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
     return () => { app.workspace.offref(ref); };
   }, [app]);
 
+  // ─── Retry & Edit ──────────────────────────────────────────────────
+
+  /** Retry: re-send the last user message */
+  const handleRetry = useCallback(() => {
+    if (isLoading) return;
+
+    // Find the last user message
+    const lastUserMsg = [...messages].reverse().find((m) => m.sender === USER_SENDER);
+    if (!lastUserMsg) return;
+
+    // Remove the last assistant/error message(s) that came after the last user message
+    const lastUserIdx = messages.lastIndexOf(lastUserMsg);
+    const trimmedMessages = messages.slice(0, lastUserIdx);
+
+    // Reset conversation history to match
+    // Find the matching point in conversationRef
+    const userMsgCount = trimmedMessages.filter((m) => m.sender === USER_SENDER).length;
+    let convIdx = 0;
+    let seenUsers = 0;
+    for (let i = 0; i < conversationRef.current.length; i++) {
+      if (conversationRef.current[i].role === "user") {
+        seenUsers++;
+        if (seenUsers > userMsgCount) {
+          convIdx = i;
+          break;
+        }
+      }
+    }
+    if (seenUsers > userMsgCount) {
+      conversationRef.current = conversationRef.current.slice(0, convIdx);
+    }
+
+    setMessages(trimmedMessages);
+
+    // Re-send the original message
+    // Use a timeout to allow the state to update first
+    setTimeout(() => {
+      handleSendMessageRef.current(lastUserMsg.content);
+    }, 50);
+  }, [messages, isLoading]);
+
+  /** Edit & re-send: replace a user message and re-run from that point */
+  const handleEditMessage = useCallback(
+    (messageId: string, newContent: string) => {
+      if (isLoading) return;
+
+      const msgIdx = messages.findIndex((m) => m.id === messageId);
+      if (msgIdx < 0) return;
+
+      // Keep only messages before this one
+      const trimmedMessages = messages.slice(0, msgIdx);
+
+      // Reset conversation history to match
+      const userMsgCount = trimmedMessages.filter((m) => m.sender === USER_SENDER).length;
+      let convIdx = 0;
+      let seenUsers = 0;
+      for (let i = 0; i < conversationRef.current.length; i++) {
+        if (conversationRef.current[i].role === "user") {
+          seenUsers++;
+          if (seenUsers > userMsgCount) {
+            convIdx = i;
+            break;
+          }
+        }
+      }
+      if (seenUsers > userMsgCount) {
+        conversationRef.current = conversationRef.current.slice(0, convIdx);
+      }
+
+      setMessages(trimmedMessages);
+
+      // Send the edited content
+      setTimeout(() => {
+        handleSendMessageRef.current(newContent);
+      }, 50);
+    },
+    [messages, isLoading]
+  );
+
   // ─── Render ─────────────────────────────────────────────────────────
 
   const streamingToolCalls =
@@ -439,6 +518,8 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
         isLoading={isLoading}
         app={app}
         onDeleteMessage={handleDeleteMessage}
+        onRetry={handleRetry}
+        onEditMessage={handleEditMessage}
       />
       <ChatInput
         onSend={handleSendMessage}
