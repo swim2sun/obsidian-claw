@@ -15,15 +15,15 @@ export { type ToolDefinition, type ToolCall, type ToolCallStatus, type ToolResul
 export interface CreateToolsOptions {
   cwd: string;
   settings: PiAgentSettings;
-  /** Hook called before bash execution (for confirmation dialog) */
-  bashBeforeExecute?: (command: string) => Promise<boolean>;
+  /** Hook called to request user confirmation for bash commands */
+  requestBashConfirmation?: (command: string) => Promise<boolean>;
 }
 
 /**
  * Create all enabled tools based on settings and platform.
  */
 export function createTools(options: CreateToolsOptions): ToolDefinition[] {
-  const { cwd, settings, bashBeforeExecute } = options;
+  const { cwd, settings, requestBashConfirmation } = options;
   const tools: ToolDefinition[] = [];
 
   const enabled = new Set(settings.enabledTools);
@@ -48,7 +48,8 @@ export function createTools(options: CreateToolsOptions): ToolDefinition[] {
     const bashOptions: BashToolOptions = {
       blacklist: settings.bashBlacklist,
       defaultTimeout: Math.floor(settings.bashTimeout / 1000),
-      beforeExecute: settings.bashConfirmation ? bashBeforeExecute : undefined,
+      confirmMode: settings.bashConfirmation,
+      requestConfirmation: requestBashConfirmation,
     };
     tools.push(createBashTool(cwd, bashOptions));
   }

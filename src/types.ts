@@ -26,6 +26,14 @@ export interface AntigravityCredentials {
   email?: string;
 }
 
+/**
+ * Bash confirmation mode:
+ * - "off"    — never confirm, execute immediately (pi-mono style)
+ * - "smart"  — only confirm potentially dangerous commands, auto-approve safe ones
+ * - "always" — confirm every bash command before execution
+ */
+export type BashConfirmMode = "off" | "smart" | "always";
+
 export interface PiAgentSettings {
   // LLM Provider settings
   provider: string;
@@ -38,7 +46,7 @@ export interface PiAgentSettings {
   // Agent settings
   systemPrompt: string;
   enableBash: boolean;
-  bashConfirmation: boolean;
+  bashConfirmation: BashConfirmMode;
   bashTimeout: number;
   bashBlacklist: string[];
 
@@ -56,7 +64,7 @@ export const DEFAULT_SETTINGS: PiAgentSettings = {
   antigravityCredentials: null,
   systemPrompt: "",
   enableBash: true,
-  bashConfirmation: true,
+  bashConfirmation: "smart",
   bashTimeout: 30000,
   bashBlacklist: ["rm -rf /", "sudo rm", "mkfs", "dd if=", "> /dev/"],
   enabledTools: ["read", "bash", "edit", "write"],

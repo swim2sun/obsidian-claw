@@ -57,9 +57,7 @@ export class AgentService {
     const options: CreateToolsOptions = {
       cwd: vaultPath,
       settings: this.settings,
-      bashBeforeExecute: this.settings.bashConfirmation
-        ? (command: string) => this.requestBashConfirmation(command)
-        : undefined,
+      requestBashConfirmation: (command: string) => this.requestBashConfirmation(command),
     };
     this.tools = createTools(options);
   }

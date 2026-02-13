@@ -7,20 +7,95 @@
  * - Output truncation (last 2000 lines / 30KB)
  * - Timeout support
  * - Command blacklist checking
+ * - Smart confirmation: only prompts for potentially dangerous commands
  */
 
 import type { ToolDefinition, ToolResult, ToolUpdateCallback } from "./types";
+import type { BashConfirmMode } from "@/types";
 
 const MAX_LINES = 2000;
 const MAX_BYTES = 30 * 1024; // 30KB
+
+/**
+ * Patterns considered "safe" — auto-approved without confirmation in "smart" mode.
+ * These are read-only or low-risk commands commonly used by coding agents.
+ */
+const SAFE_COMMAND_PREFIXES = [
+  // File reading / inspection
+  "ls", "cat", "head", "tail", "less", "more", "file", "stat", "wc",
+  // Searching
+  "find", "grep", "rg", "ag", "fd", "fzf", "which", "whereis", "type",
+  // Directory navigation / info
+  "cd", "pwd", "tree", "du", "df",
+  // Text processing (read-only)
+  "echo", "printf", "sort", "uniq", "cut", "awk", "sed", "tr", "diff", "comm",
+  // Git (read operations)
+  "git status", "git log", "git diff", "git show", "git branch", "git tag",
+  "git remote", "git stash list", "git rev-parse", "git describe",
+  // Package / env info
+  "node -v", "node --version", "npm -v", "npm --version", "npm ls", "npm list",
+  "pnpm -v", "pnpm --version", "pnpm ls", "pnpm list",
+  "python --version", "python3 --version", "pip list", "pip show",
+  "env", "printenv", "uname", "hostname", "whoami", "id", "date",
+  // Process info
+  "ps", "top -l", "uptime",
+];
+
+/**
+ * Patterns that always require confirmation even in "smart" mode.
+ * These modify system state or are potentially destructive.
+ */
+const DANGEROUS_PATTERNS = [
+  /\brm\b/, /\brmdir\b/,
+  /\bsudo\b/,
+  /\bmkfs\b/, /\bfdisk\b/, /\bparted\b/,
+  /\bdd\b\s+if=/, />\s*\/dev\//,
+  /\bchmod\b/, /\bchown\b/, /\bchgrp\b/,
+  /\bkill\b/, /\bkillall\b/, /\bpkill\b/,
+  /\bshutdown\b/, /\breboot\b/, /\bhalt\b/,
+  /\bcurl\b.*\|\s*(sh|bash)/, // curl | sh
+  /\bwget\b.*\|\s*(sh|bash)/,
+  /\bnpm\s+(publish|unpublish)/,
+  /\bgit\s+(push|reset\s+--hard|clean\s+-fd|rebase)/,
+  /\bpip\s+install/,         // installing packages
+  /\bnpm\s+install(?!\s+--dry-run)/,
+  /\bpnpm\s+(add|install|remove)/,
+];
+
+/**
+ * Check if a command is "safe" (read-only / low risk).
+ * Returns true if the command starts with a known safe prefix.
+ */
+function isSafeCommand(command: string): boolean {
+  const trimmed = command.trim();
+
+  // First check: if it matches any dangerous pattern, it's NOT safe
+  for (const pattern of DANGEROUS_PATTERNS) {
+    if (pattern.test(trimmed)) {
+      return false;
+    }
+  }
+
+  // Second check: does it start with a known safe command?
+  for (const prefix of SAFE_COMMAND_PREFIXES) {
+    if (trimmed === prefix || trimmed.startsWith(prefix + " ") || trimmed.startsWith(prefix + "\t")) {
+      return true;
+    }
+  }
+
+  // Unknown command — not safe, requires confirmation
+  return false;
+}
 
 export interface BashToolOptions {
   /** Command blacklist patterns (if command contains any, it's rejected) */
   blacklist?: string[];
   /** Default timeout in seconds (0 = no timeout) */
   defaultTimeout?: number;
-  /** Hook called before execution — return false to block */
-  beforeExecute?: (command: string) => Promise<boolean>;
+  /** Confirmation mode: "off" = never, "smart" = dangerous only, "always" = every command */
+  confirmMode?: BashConfirmMode;
+  /** Hook called to request user confirmation — return false to block */
+  requestConfirmation?: (command: string) => Promise<boolean>;
 }
 
 export function createBashTool(
@@ -70,14 +145,20 @@ export function createBashTool(
         }
       }
 
-      // Check beforeExecute hook (for confirmation UI)
-      if (options?.beforeExecute) {
-        const allowed = await options.beforeExecute(command);
-        if (!allowed) {
-          return {
-            content: "Command execution was cancelled by user.",
-            isError: true,
-          };
+      // Smart confirmation logic
+      const confirmMode = options?.confirmMode ?? "smart";
+      if (confirmMode !== "off" && options?.requestConfirmation) {
+        const needsConfirmation =
+          confirmMode === "always" || !isSafeCommand(command);
+
+        if (needsConfirmation) {
+          const allowed = await options.requestConfirmation(command);
+          if (!allowed) {
+            return {
+              content: "Command execution was cancelled by user.",
+              isError: true,
+            };
+          }
         }
       }
 

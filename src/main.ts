@@ -76,6 +76,14 @@ export default class PiAgentPlugin extends Plugin {
 
   async loadSettings() {
     this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+
+    // Migrate old boolean bashConfirmation to new BashConfirmMode
+    if (typeof this.settings.bashConfirmation === "boolean") {
+      this.settings.bashConfirmation = (this.settings.bashConfirmation as unknown as boolean)
+        ? "always"
+        : "off";
+      await this.saveData(this.settings);
+    }
   }
 
   async saveSettings() {

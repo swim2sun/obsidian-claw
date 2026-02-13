@@ -120,13 +120,27 @@ export class PiAgentSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName("Confirm Before Execution")
-      .setDesc("Show a confirmation dialog before executing bash commands")
-      .addToggle((toggle) =>
-        toggle.setValue(this.plugin.settings.bashConfirmation).onChange(async (value: boolean) => {
-          this.plugin.settings.bashConfirmation = value;
-          await this.plugin.saveSettings();
-        })
+      .setName("Command Confirmation")
+      .setDesc(
+        "Off = never confirm (pi style). " +
+        "Smart = only confirm dangerous commands (rm, sudo, etc.), auto-approve safe ones (ls, cat, git status...). " +
+        "Always = confirm every command."
+      )
+      .addDropdown((dropdown) =>
+        dropdown
+          .addOption("off", "Off — never confirm")
+          .addOption("smart", "Smart — dangerous only")
+          .addOption("always", "Always — every command")
+          .setValue(
+            // Migration: convert old boolean values to new mode
+            typeof this.plugin.settings.bashConfirmation === "boolean"
+              ? (this.plugin.settings.bashConfirmation ? "always" : "off")
+              : this.plugin.settings.bashConfirmation
+          )
+          .onChange(async (value: string) => {
+            this.plugin.settings.bashConfirmation = value as "off" | "smart" | "always";
+            await this.plugin.saveSettings();
+          })
       );
 
     new Setting(containerEl)
