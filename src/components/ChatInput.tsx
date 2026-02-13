@@ -537,6 +537,30 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         }}
       />
 
+      {/* Model picker dropdown — rendered outside input-container to avoid clipping */}
+      {showModelPicker && availableModels.length > 0 && (
+        <div className="pi-agent-model-picker-overlay" ref={modelPickerRef}>
+          {availableModels.map((model) => (
+            <button
+              key={model.id}
+              className={`pi-agent-model-option ${model.id === settings.modelId ? "active" : ""}`}
+              onClick={() => {
+                if (onModelChange) onModelChange(model.id);
+                setShowModelPicker(false);
+              }}
+            >
+              <span className="pi-agent-model-option-name">{model.name}</span>
+              {model.id === settings.modelId && (
+                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24"
+                  fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M20 6 9 17l-5-5" />
+                </svg>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Unified autocomplete hints */}
       {showHints && (
         <div className="pi-agent-hints-dropdown">
@@ -642,29 +666,6 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   <span>{settings.modelId || "Model"}</span>
                   <ChevronDownIcon />
                 </button>
-
-                {showModelPicker && availableModels.length > 0 && (
-                  <div className="pi-agent-model-picker pi-agent-model-picker-bottom">
-                    {availableModels.map((model) => (
-                      <button
-                        key={model.id}
-                        className={`pi-agent-model-option ${model.id === settings.modelId ? "active" : ""}`}
-                        onClick={() => {
-                          if (onModelChange) onModelChange(model.id);
-                          setShowModelPicker(false);
-                        }}
-                      >
-                        <span className="pi-agent-model-option-name">{model.name}</span>
-                        {model.id === settings.modelId && (
-                          <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24"
-                            fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M20 6 9 17l-5-5" />
-                          </svg>
-                        )}
-                      </button>
-                    ))}
-                  </div>
-                )}
               </div>
             )}
 

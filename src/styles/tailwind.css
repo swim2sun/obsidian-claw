@@ -194,13 +194,21 @@
   color: var(--text-normal);
 }
 
-/* Model picker opened from bottom (input area) — opens upward */
-.pi-agent-model-picker-bottom {
-  bottom: 100%;
-  top: auto;
-  margin-bottom: 6px;
-  margin-top: 0;
+/* Model picker as overlay above input container */
+.pi-agent-model-picker-overlay {
+  position: absolute;
+  bottom: calc(100% - 8px);
+  left: 8px;
   z-index: 200;
+  min-width: 200px;
+  max-width: 300px;
+  max-height: 300px;
+  overflow-y: auto;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+  padding: 4px 0;
 }
 
 /* Action button in input footer (image, etc.) */
