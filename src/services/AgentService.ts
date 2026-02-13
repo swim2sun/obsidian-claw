@@ -11,6 +11,7 @@
  */
 
 import { App, Platform } from "obsidian";
+import { logger } from "@/utils/logger";
 import type { ClawSettings, AntigravityCredentials } from "@/types";
 import type { ToolDefinition, ToolResult } from "@/tools/types";
 import { createTools, type CreateToolsOptions } from "@/tools/index";
@@ -219,7 +220,7 @@ export class AgentService {
             tokensAfter: result.tokensAfter,
           });
         } catch (compactionError: any) {
-          console.error("[AgentService] Compaction failed, continuing without:", compactionError);
+          logger.error("Compaction failed, continuing without:", compactionError);
           // Continue without compaction — better to try than fail
         }
       }
@@ -270,7 +271,7 @@ export class AgentService {
         } catch (llmError: any) {
           // LLM call failed — log and add error to conversation so the
           // user can see what happened, but don't crash the whole agent
-          console.error("[AgentService] LLM call failed at turn", turnIndex, llmError);
+          logger.error("LLM call failed at turn", turnIndex, llmError);
 
           const errorText = `⚠️ LLM error: ${llmError.message || "Unknown error"}`;
           this.emit({ type: "text_chunk", text: errorText });
@@ -338,7 +339,7 @@ export class AgentService {
                 }
               );
             } catch (error: any) {
-              console.error("[AgentService] Tool execution error:", toolCall.name, error);
+              logger.error("Tool execution error:", toolCall.name, error);
               result = {
                 content: `Tool execution error: ${error.message || String(error)}`,
                 isError: true,
@@ -370,7 +371,7 @@ export class AgentService {
 
       if (turnIndex >= MAX_TURNS) {
         const errorText = `Agent reached maximum number of turns (${MAX_TURNS}). This may indicate a loop.`;
-        console.warn("[AgentService]", errorText);
+        logger.warn(errorText);
         this.emit({ type: "agent_error", error: errorText });
       }
 
@@ -384,7 +385,7 @@ export class AgentService {
 
       return { conversation, compactionSummary: this.compactionSummary };
     } catch (error: any) {
-      console.error("[AgentService] Agent loop error:", error);
+      logger.error("Agent loop error:", error);
       if (error.name !== "AbortError" && !signal.aborted) {
         this.emit({
           type: "agent_error",

@@ -1,4 +1,5 @@
 import { Editor, MarkdownView, Modal, Notice, Plugin, Setting, WorkspaceLeaf } from "obsidian";
+import { logger } from "@/utils/logger";
 import { CHAT_VIEWTYPE } from "@/constants";
 import { ClawView } from "@/components/ClawView";
 import { ClawSettingTab } from "@/settings/SettingsTab";
@@ -309,8 +310,9 @@ export default class ClawPlugin extends Plugin {
         }
       );
       await this.triggerService.start();
+      logger.info("Trigger service started");
     } catch (err) {
-      console.error("[Claw] Failed to initialize trigger service:", err);
+      logger.error("Failed to initialize trigger service:", err);
     }
   }
 
@@ -330,8 +332,10 @@ export default class ClawPlugin extends Plugin {
 
       // Record plugin load event
       this.db.recordEvent("plugin-load");
+
+      logger.info("Database and trackers initialized");
     } catch (err) {
-      console.error("[Claw] Failed to initialize database:", err);
+      logger.error("Failed to initialize database:", err);
       new Notice("Claw: Failed to initialize analytics database. Tracking will be disabled.");
     }
   }
@@ -342,14 +346,14 @@ export default class ClawPlugin extends Plugin {
   private ensureDefaultSkills(): void {
     const vaultPath = this.getVaultPath();
     if (!vaultPath) {
-      console.warn("[Claw] Could not determine vault path, skipping default skills");
+      logger.warn("Could not determine vault path, skipping default skills");
       return;
     }
 
     try {
       installDefaultSkills(vaultPath);
     } catch (error) {
-      console.warn("[Claw] Failed to install default skills:", error);
+      logger.warn("Failed to install default skills:", error);
     }
   }
 
@@ -359,7 +363,7 @@ export default class ClawPlugin extends Plugin {
   reloadSkills(): void {
     const vaultPath = this.getVaultPath();
     if (!vaultPath) {
-      console.warn("[Claw] Could not determine vault path, skipping skills reload");
+      logger.warn("Could not determine vault path, skipping skills reload");
       return;
     }
 
@@ -367,11 +371,10 @@ export default class ClawPlugin extends Plugin {
     this.skills = result.skills;
     this.skillDiagnostics = result.diagnostics;
 
+    logger.info(`Loaded ${this.skills.length} skill(s)${this.skills.length > 0 ? ": " + this.skills.map((s) => s.name).join(", ") : ""}`);
+
     if (this.skillDiagnostics.length > 0) {
-      console.warn(
-        "[Claw] Skill diagnostics:",
-        this.skillDiagnostics
-      );
+      logger.warn("Skill diagnostics:", this.skillDiagnostics);
     }
 
     // Notify listeners (e.g. Chat component) that skills have changed
@@ -712,7 +715,7 @@ class InstallSkillModal extends Modal {
       new Notice(`Skills installed! ${this.plugin.skills.length} skill(s) loaded.`);
       this.close();
     } catch (error: any) {
-      console.error("[Claw] Skill install failed:", error);
+      logger.error("Skill install failed:", error);
       this.setStatus(`Install failed: ${error.message}`, true);
     }
   }

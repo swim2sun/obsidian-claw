@@ -3,6 +3,7 @@
  */
 
 import type { App } from "obsidian";
+import { logger } from "@/utils/logger";
 import type { Trigger } from "./types";
 import { CLAW_DATA_DIR } from "@/constants";
 
@@ -31,7 +32,7 @@ export class TriggerStore {
         }
       }
     } catch (err) {
-      console.error("[TriggerStore] Failed to load triggers:", err);
+      logger.error("Failed to load triggers:", err);
       this.triggers = [];
     }
     this.loaded = true;
@@ -51,7 +52,7 @@ export class TriggerStore {
       const json = JSON.stringify(this.triggers, null, 2);
       await this.app.vault.adapter.write(TRIGGERS_FILE, json);
     } catch (err) {
-      console.error("[TriggerStore] Failed to save triggers:", err);
+      logger.error("Failed to save triggers:", err);
     }
   }
 

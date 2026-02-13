@@ -14,6 +14,7 @@
  * to bypass Electron CORS restrictions on cloudcode-pa.googleapis.com.
  */
 
+import { logger } from "@/utils/logger";
 import type { ClawSettings, AntigravityCredentials } from "@/types";
 import type { ToolDefinition } from "@/tools/types";
 import type {
@@ -429,7 +430,7 @@ export class LLMService {
 
           // Cap delay to MAX_RETRY_DELAY_MS
           if (delayMs > MAX_RETRY_DELAY_MS) {
-            console.warn(`[LLMService] Server requested ${Math.ceil(delayMs / 1000)}s delay, exceeds max ${MAX_RETRY_DELAY_MS / 1000}s. Throwing.`);
+            logger.warn(`Server requested ${Math.ceil(delayMs / 1000)}s delay, exceeds max ${MAX_RETRY_DELAY_MS / 1000}s. Throwing.`);
             throw error;
           }
 
@@ -734,7 +735,7 @@ export class LLMService {
             });
             res.on("end", () => {
               // Log the full error body for debugging
-              console.error(`[LLMService] API error (${statusCode}):`, errorBody);
+              logger.error(`API error (${statusCode}):`, errorBody);
 
               let message = errorBody;
               try {
@@ -742,7 +743,7 @@ export class LLMService {
                 if (parsed.error?.message) {
                   message = parsed.error.message;
                   if (parsed.error.details) {
-                    console.error("[LLMService] Error details:", JSON.stringify(parsed.error.details, null, 2));
+                    logger.error("Error details:", JSON.stringify(parsed.error.details, null, 2));
                   }
                 }
               } catch {
@@ -846,7 +847,7 @@ export class LLMService {
             response.textSignature = currentTextSignature;
 
             if (!hasReceivedData) {
-              console.error("[LLMService] Gemini SSE stream ended with no data");
+              logger.error("Gemini SSE stream ended with no data");
               reject(new Error("Cloud Code Assist API returned an empty response"));
             } else {
               resolve(response);

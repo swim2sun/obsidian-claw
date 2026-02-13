@@ -1,4 +1,5 @@
 import { App, Modal, Notice, Platform, PluginSettingTab, Setting } from "obsidian";
+import { logger } from "@/utils/logger";
 import type ClawPlugin from "@/main";
 import { loginAntigravity } from "@/services/AntigravityOAuth";
 import { PROVIDER_MODELS, DEFAULT_MODELS } from "@/constants";
@@ -396,7 +397,7 @@ export class ClawSettingTab extends PluginSettingTab {
       this.display();
       new Notice(`Created skill "${name}" at ${SKILLS_DIR}/${name}/SKILL.md`);
     } catch (error: any) {
-      console.error("[Claw] Failed to create skill:", error);
+      logger.error("Failed to create skill:", error);
       new Notice(`Failed to create skill: ${error.message}`);
     }
   }
@@ -483,7 +484,7 @@ export class ClawSettingTab extends PluginSettingTab {
 
       new Notice(`Antigravity: Logged in as ${credentials.email || "unknown"}`);
     } catch (error: any) {
-      console.error("[Claw] Antigravity login failed:", error);
+      logger.error("Antigravity login failed:", error);
       new Notice(`Antigravity login failed: ${error.message}`);
     } finally {
       this.isLoggingIn = false;

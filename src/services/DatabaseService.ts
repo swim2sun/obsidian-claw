@@ -13,6 +13,7 @@
 
 import initSqlJs, { type Database } from "sql.js";
 import * as fs from "node:fs";
+import { logger } from "@/utils/logger";
 import * as path from "node:path";
 import { App, Notice } from "obsidian";
 import { PLUGIN_ID, CLAW_DATA_DIR } from "@/constants";
@@ -56,8 +57,9 @@ export class DatabaseService {
         try {
           fs.copyFileSync(oldPath, dbPath);
           fs.unlinkSync(oldPath); // Remove old file
+          logger.info("Migrated database from old location to plugin directory");
         } catch (err) {
-          console.warn("[Claw DB] Failed to migrate database:", err);
+          logger.warn("Failed to migrate database:", err);
         }
       }
     }
@@ -68,7 +70,7 @@ export class DatabaseService {
         const fileBuffer = fs.readFileSync(dbPath);
         this.db = new SQL.Database(fileBuffer);
       } catch (err) {
-        console.error("[Claw DB] Failed to load database, creating new:", err);
+        logger.error("Failed to load database, creating new:", err);
         this.db = new SQL.Database();
       }
     } else {
@@ -378,7 +380,7 @@ export class DatabaseService {
     }
 
     // Fallback: try to load without wasm (will use asm.js internally)
-    console.warn("[Claw DB] sql-wasm.wasm not found at", wasmPath, "— falling back to default");
+    logger.warn("sql-wasm.wasm not found at", wasmPath, "— falling back to default");
     return initSqlJs();
   }
 
@@ -411,7 +413,7 @@ export class DatabaseService {
       fs.writeFileSync(this.getDbPath(), buffer);
       this.dirty = false;
     } catch (err) {
-      console.error("[Claw DB] Failed to save database:", err);
+      logger.error("Failed to save database:", err);
     }
   }
 

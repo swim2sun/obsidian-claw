@@ -12,6 +12,7 @@
  */
 
 import { type App, type EventRef, Modal, Notice, TFile } from "obsidian";
+import { logger } from "@/utils/logger";
 import type { Trigger, TriggerContext, TriggerSafetyLimits, TriggerRunStatus } from "./types";
 import { DEFAULT_SAFETY_LIMITS } from "./types";
 import { TriggerStore } from "./TriggerStore";
@@ -82,9 +83,11 @@ export class TriggerService {
   async start(): Promise<void> {
     await this.store.load();
     const triggers = this.store.getAll();
+    logger.info(`Loaded ${triggers.length} trigger(s)`);
 
     // Check if triggers should run on this device
     if (!this.settings.enableTriggersOnThisDevice) {
+      logger.debug("Trigger execution disabled on this device");
       return;
     }
 
@@ -144,6 +147,8 @@ export class TriggerService {
       controller.abort();
     }
     this.runningTriggers.clear();
+
+    logger.info("Trigger service stopped");
   }
 
   // ─── Public API ──────────────────────────────────────────────────────
@@ -321,7 +326,7 @@ export class TriggerService {
           }
         }
       } catch (err) {
-        console.error(`[TriggerService] Invalid cron expression for trigger ${trigger.name}:`, err);
+        logger.error(`Invalid cron expression for trigger ${trigger.name}:`, err);
       }
     }
   }
@@ -364,7 +369,7 @@ export class TriggerService {
 
       // Execute asynchronously (don't block event handling)
       this.executeTrigger(context).catch((err) => {
-        console.error(`[TriggerService] Failed to execute trigger ${trigger.name}:`, err);
+        logger.error(`Failed to execute trigger ${trigger.name}:`, err);
       });
     }
   }
@@ -420,7 +425,7 @@ export class TriggerService {
     // Safety checks
     this.resetDailyCountIfNeeded();
     if (this.dailyRunCount >= this.safetyLimits.maxDailyRuns) {
-      console.warn(`[TriggerService] Daily run limit (${this.safetyLimits.maxDailyRuns}) reached, skipping: ${trigger.name}`);
+      logger.warn(`Daily run limit (${this.safetyLimits.maxDailyRuns}) reached, skipping: ${trigger.name}`);
       new Notice(`Claw: Daily trigger limit reached (${this.safetyLimits.maxDailyRuns}). Skipping: ${trigger.name}`);
       return;
     }
@@ -495,7 +500,7 @@ export class TriggerService {
         status = "error";
         errorMessage = err.message || String(err);
       }
-      console.error(`[TriggerService] Trigger ${trigger.name} failed:`, err);
+      logger.error(`Trigger ${trigger.name} failed:`, err);
     } finally {
       clearTimeout(timeoutTimer);
       this.runningTriggers.delete(trigger.id);
@@ -589,7 +594,7 @@ export class TriggerService {
               metadata: { missedRun: "true" },
             };
             this.executeTrigger(context).catch((err) => {
-              console.error(`[TriggerService] Failed to execute missed trigger ${trigger.name}:`, err);
+              logger.error(`Failed to execute missed trigger ${trigger.name}:`, err);
             });
           }
         } catch {

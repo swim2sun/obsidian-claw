@@ -8,6 +8,7 @@
 import * as React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { App, Notice } from "obsidian";
+import { logger } from "@/utils/logger";
 import type ClawPlugin from "@/main";
 import { AI_SENDER, USER_SENDER } from "@/constants";
 import type { ChatMessage, ToolCallInfo } from "@/types";
@@ -163,7 +164,7 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
         break;
       case "agent_error":
         agentErrorRef.current = event.error;
-        console.error("[Chat] Agent error:", event.error);
+        logger.error("Agent error:", event.error);
         break;
       case "compaction_start":
         break;

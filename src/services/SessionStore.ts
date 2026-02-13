@@ -6,6 +6,7 @@
  */
 
 import type { App } from "obsidian";
+import { logger } from "@/utils/logger";
 import type { AgentConversationMessage } from "@/services/agentTypes";
 import type { ChatMessage } from "@/types";
 
@@ -127,7 +128,7 @@ export class SessionStore {
       const filePath = this.sessionPath(session.id);
       this.fs.writeFileSync(filePath, JSON.stringify(session, null, 2), "utf-8");
     } catch (error) {
-      console.error("[SessionStore] Failed to save session:", error);
+      logger.error("Failed to save session:", error);
     }
   }
 
@@ -141,7 +142,7 @@ export class SessionStore {
       const data = this.fs.readFileSync(filePath, "utf-8");
       return JSON.parse(data) as ChatSession;
     } catch (error) {
-      console.error("[SessionStore] Failed to load session:", error);
+      logger.error("Failed to load session:", error);
       return null;
     }
   }
@@ -156,7 +157,7 @@ export class SessionStore {
         this.fs.unlinkSync(filePath);
       }
     } catch (error) {
-      console.error("[SessionStore] Failed to delete session:", error);
+      logger.error("Failed to delete session:", error);
     }
   }
 
@@ -215,7 +216,7 @@ export class SessionStore {
 
       return summaries;
     } catch (error) {
-      console.error("[SessionStore] Failed to list sessions:", error);
+      logger.error("Failed to list sessions:", error);
       return [];
     }
   }

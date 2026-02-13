@@ -9,6 +9,7 @@
  */
 
 import { App, TFile, type EventRef, WorkspaceLeaf } from "obsidian";
+import { logger } from "@/utils/logger";
 import { DatabaseService } from "./DatabaseService";
 
 export class NoteTracker {
@@ -117,7 +118,7 @@ export class NoteTracker {
       this.currentNoteRowId = this.db.recordNoteOpen(file.path);
       this.currentNotePath = file.path;
     } catch (err) {
-      console.error("[Claw NoteTracker] Failed to record note open:", err);
+      logger.error("Failed to record note open:", err);
     }
   }
 
@@ -126,7 +127,7 @@ export class NoteTracker {
       try {
         this.db.recordNoteClose(this.currentNoteRowId);
       } catch (err) {
-        console.error("[Claw NoteTracker] Failed to record note close:", err);
+        logger.error("Failed to record note close:", err);
       }
       this.currentNoteRowId = null;
       this.currentNotePath = null;
