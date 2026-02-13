@@ -69,7 +69,11 @@ export default class PiAgentPlugin extends Plugin {
    */
   private ensureDefaultSkills(): void {
     const vaultPath = this.getVaultPath();
-    if (!vaultPath) return;
+    console.log(`[Pi Agent] Vault path: "${vaultPath}"`);
+    if (!vaultPath) {
+      console.warn("[Pi Agent] Could not determine vault path, skipping default skills");
+      return;
+    }
 
     try {
       const created = installDefaultSkills(vaultPath);
@@ -77,6 +81,8 @@ export default class PiAgentPlugin extends Plugin {
         console.log(
           `[Pi Agent] Installed ${created} default skill(s) in ${SKILLS_DIR}/`
         );
+      } else {
+        console.log("[Pi Agent] Default skills already installed or up to date");
       }
     } catch (error) {
       console.warn("[Pi Agent] Failed to install default skills:", error);
@@ -88,18 +94,19 @@ export default class PiAgentPlugin extends Plugin {
    */
   reloadSkills(): void {
     const vaultPath = this.getVaultPath();
-    if (!vaultPath) return;
+    if (!vaultPath) {
+      console.warn("[Pi Agent] Could not determine vault path, skipping skills reload");
+      return;
+    }
 
     const result = loadSkills(vaultPath, this.settings.disabledSkills);
     this.skills = result.skills;
     this.skillDiagnostics = result.diagnostics;
 
-    if (this.skills.length > 0) {
-      console.log(
-        `[Pi Agent] Loaded ${this.skills.length} skill(s):`,
-        this.skills.map((s) => s.name).join(", ")
-      );
-    }
+    console.log(
+      `[Pi Agent] Loaded ${this.skills.length} skill(s)${this.skills.length > 0 ? ": " + this.skills.map((s) => s.name).join(", ") : ""}`
+    );
+
     if (this.skillDiagnostics.length > 0) {
       console.warn(
         "[Pi Agent] Skill diagnostics:",

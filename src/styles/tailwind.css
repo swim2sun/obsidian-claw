@@ -638,15 +638,23 @@
 
 /* ─── Skill Autocomplete Hints ─────────────────────────────────────────── */
 
-.pi-agent-skill-hints {
+.pi-agent-input {
   position: relative;
+}
+
+.pi-agent-skill-hints {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  right: 0;
   background-color: var(--background-secondary);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-m);
   margin: 0 8px 4px 8px;
   max-height: 200px;
   overflow-y: auto;
-  z-index: 10;
+  z-index: 100;
+  box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.15);
 }
 
 .pi-agent-skill-hint {

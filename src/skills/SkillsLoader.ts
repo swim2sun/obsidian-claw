@@ -451,69 +451,9 @@ interface DefaultSkillDef {
 
 const DEFAULT_SKILLS: DefaultSkillDef[] = [
   {
-    name: "refactor",
-    description:
-      "Refactor code for improved readability, maintainability, and performance.",
-    body: `# Refactor
-
-When refactoring code, follow these steps:
-
-1. **Read** the target file(s) first to understand the current implementation.
-2. **Identify code smells**: duplication, overly long functions, unclear names, deep nesting, tight coupling.
-3. **Plan changes**: decide on the approach before editing. Prefer small, incremental transformations.
-4. **Apply changes** using the edit tool for surgical replacements.
-5. **Verify** the refactored code preserves the original behavior.
-
-## Principles
-
-- Prefer pure functions and clear data flow
-- Extract repeated logic into named helpers
-- Use descriptive variable and function names
-- Keep functions short (< 30 lines is a good target)
-- Reduce nesting depth — use early returns or guard clauses
-- Move magic numbers and strings into named constants
-- Ensure no regressions: behavior must remain the same`,
-  },
-  {
-    name: "review",
-    description:
-      "Review code and provide actionable feedback on quality, bugs, and improvements.",
-    body: `# Code Review
-
-When reviewing code, provide structured, actionable feedback:
-
-## Process
-
-1. **Read** the file(s) to review in full.
-2. **Summarize** what the code does in 1-2 sentences.
-3. **Analyze** the following dimensions:
-   - **Correctness**: Are there logic errors, off-by-one bugs, unhandled edge cases?
-   - **Readability**: Is the code clear? Are names descriptive? Is the structure easy to follow?
-   - **Performance**: Any unnecessary allocations, O(n^2) loops, or blocking calls?
-   - **Security**: Input validation? SQL injection? XSS? Secret exposure?
-   - **Maintainability**: Is it easy to modify? Are there hard-coded values?
-4. **List issues** as bullet points with severity (critical / warning / nit).
-5. **Suggest fixes** — provide concrete code snippets when possible.
-
-## Output Format
-
-\`\`\`
-## Summary
-<what the code does>
-
-## Issues
-- [critical] <description> → <suggested fix>
-- [warning] <description> → <suggested fix>
-- [nit] <description> → <suggested fix>
-
-## Overall
-<brief verdict and next steps>
-\`\`\``,
-  },
-  {
     name: "create-note",
     description:
-      "Create well-structured Obsidian Markdown notes with frontmatter and links.",
+      "Create well-structured Obsidian Markdown notes with frontmatter, links, and tags.",
     body: `# Create Note
 
 When creating Obsidian notes, follow these conventions:
@@ -526,6 +466,7 @@ When creating Obsidian notes, follow these conventions:
    title: Note Title
    date: YYYY-MM-DD
    tags: [tag1, tag2]
+   aliases: [alternate name]
    ---
    \`\`\`
 
@@ -545,82 +486,246 @@ When creating Obsidian notes, follow these conventions:
 - Use clear, searchable titles
 - Add a brief summary at the top of longer notes
 - Link to related notes at the bottom in a "See also" section
-- Write in the vault's working directory unless a specific path is requested`,
+- Write in the vault's working directory unless a specific path is requested
+- If creating multiple related notes, link them to each other`,
   },
   {
-    name: "explain",
+    name: "summarize",
     description:
-      "Explain code, concepts, or errors step by step with clear examples.",
-    body: `# Explain
+      "Summarize long notes, documents, or multiple notes into concise, structured summaries.",
+    body: `# Summarize
 
-When explaining something, follow this approach:
+When summarizing notes or documents, follow this approach:
 
 ## Process
 
-1. **Read** the relevant code or context first.
-2. **Start with the big picture** — what does this code/concept do at a high level?
-3. **Break it down** step by step:
-   - Walk through the execution flow
-   - Explain key decisions and trade-offs
-   - Highlight important patterns or idioms used
-4. **Use analogies** when explaining abstract concepts.
-5. **Provide examples** — show inputs and expected outputs.
-6. **Summarize** the key takeaway.
+1. **Read** the source material in full using the read tool.
+2. **Identify** the key themes, arguments, and takeaways.
+3. **Create a structured summary** with:
+   - A one-sentence TL;DR at the top
+   - Key points as bullet points (5-10 items)
+   - Important quotes or data points (if any)
+   - Connections to other notes in the vault (use \`[[links]]\`)
 
-## For Error Explanations
+## Output Format
 
-1. Quote the exact error message
-2. Explain what the error means in plain language
-3. Identify the root cause in the code
-4. Provide a fix with a code snippet
-5. Explain how to prevent it in the future
+\`\`\`markdown
+---
+title: "Summary: <Original Title>"
+date: <today>
+tags: [summary, <topic-tags>]
+source: "[[Original Note]]"
+---
 
-## Style
+## TL;DR
+<One sentence summary>
 
-- Use clear, concise language
-- Avoid jargon unless explaining it
-- Use code blocks with comments for code walkthroughs
-- Keep paragraphs short (2-3 sentences max)`,
+## Key Points
+- Point 1
+- Point 2
+- ...
+
+## Important Details
+<Quotes, data, or specifics worth remembering>
+
+## Connections
+- Related to [[Note A]] because...
+- See also [[Note B]]
+\`\`\`
+
+## Guidelines
+
+- Preserve the original meaning — don't add interpretation
+- Aim for 20-30% of the original length
+- Use the author's key terms and phrases
+- If summarizing multiple notes, group by theme
+- Always link back to the source note(s)`,
   },
   {
-    name: "debug",
+    name: "organize",
     description:
-      "Systematically debug issues by analyzing code, errors, and runtime behavior.",
-    body: `# Debug
+      "Organize vault notes by adding tags, links, restructuring content, and improving discoverability.",
+    body: `# Organize
 
-When debugging an issue, follow this systematic approach:
+When organizing notes in the vault, follow this systematic approach:
 
 ## Process
 
-1. **Reproduce**: Understand the expected vs. actual behavior. Read relevant files.
-2. **Gather evidence**:
-   - Read error messages and stack traces
-   - Check logs using bash (\`grep\`, \`tail\`, etc.)
-   - Read the code around the suspected area
-3. **Form hypotheses**: List 2-3 possible causes ranked by likelihood.
-4. **Test hypotheses** one at a time:
-   - Add targeted logging via edit if needed
-   - Run specific commands to verify state
-   - Check edge cases and boundary conditions
-5. **Fix**: Apply the minimal change that addresses the root cause.
-6. **Verify**: Confirm the fix resolves the issue and doesn't introduce regressions.
+1. **Survey** the target area — read the notes that need organizing.
+2. **Assess** the current state:
+   - Are there missing tags or inconsistent tagging?
+   - Are notes properly linked to related notes?
+   - Are there duplicate or overlapping notes that should be merged?
+   - Is the folder structure logical?
+3. **Plan** the changes before making them.
+4. **Execute** using the edit tool for small changes, write for new index/MOC notes.
 
-## Common Checks
+## Common Tasks
 
-- Are all variables initialized before use?
-- Are async operations properly awaited?
-- Are error cases handled (null, undefined, empty array)?
-- Are types correct (string vs number, etc.)?
-- Are file paths correct (relative vs absolute)?
-- Are environment variables set?
-- Are dependencies installed and at the right version?
+### Add Missing Frontmatter
+Ensure every note has:
+- \`title\` — clear, searchable name
+- \`date\` — creation or last-updated date
+- \`tags\` — relevant topic tags
+- \`aliases\` — alternate names for easier linking
 
-## Anti-Patterns to Avoid
+### Create Index / MOC (Map of Content)
+For a collection of related notes, create an index note:
+\`\`\`markdown
+# Topic Name
 
-- Don't guess — gather evidence first
-- Don't change multiple things at once — isolate variables
-- Don't ignore warnings or deprecation notices
-- Don't assume — verify every assumption`,
+## Overview
+Brief description of this topic area.
+
+## Notes
+- [[Note 1]] — brief description
+- [[Note 2]] — brief description
+- [[Note 3]] — brief description
+
+## Related Topics
+- [[Other MOC]]
+\`\`\`
+
+### Link Related Notes
+- Add \`[[wikilinks]]\` where concepts are mentioned
+- Add "See also" sections at the end of notes
+- Use \`[[note|display text]]\` for natural reading flow
+
+### Tag Conventions
+- Use lowercase, hyphenated tags: \`#project-management\`
+- Use nested tags for hierarchies: \`#dev/python\`, \`#dev/rust\`
+- Common top-level tags: \`#project\`, \`#reference\`, \`#idea\`, \`#person\`, \`#meeting\`
+
+## Guidelines
+
+- Don't move files without explaining the new structure
+- Prefer links over folders for organization (links are more flexible)
+- Keep tag vocabulary small and consistent
+- Ask before merging or deleting notes`,
+  },
+  {
+    name: "research",
+    description:
+      "Research a topic by reading vault notes, synthesizing information, and creating a structured research note.",
+    body: `# Research
+
+When researching a topic within the vault, follow this approach:
+
+## Process
+
+1. **Search the vault** — use bash to find relevant notes:
+   \`\`\`
+   grep -rl "keyword" . --include="*.md"
+   \`\`\`
+2. **Read** the most relevant notes found.
+3. **Identify gaps** — what's covered vs. what's missing?
+4. **Synthesize** the information into a research note.
+5. **Link** to all source notes for traceability.
+
+## Output Format
+
+Create a research note:
+\`\`\`markdown
+---
+title: "Research: <Topic>"
+date: <today>
+tags: [research, <topic-tags>]
+status: draft | in-progress | complete
+---
+
+## Question / Goal
+<What are we trying to understand or answer?>
+
+## What We Know
+<Synthesized findings from vault notes>
+- From [[Note A]]: <key finding>
+- From [[Note B]]: <key finding>
+
+## Key Insights
+1. <Insight synthesized across multiple notes>
+2. <Insight>
+
+## Open Questions
+- <What's still unclear or needs more investigation?>
+
+## Sources
+- [[Note A]]
+- [[Note B]]
+- [[Note C]]
+\`\`\`
+
+## Guidelines
+
+- Always cite which note information came from
+- Distinguish between facts and interpretations
+- Note contradictions between different sources
+- Suggest concrete next steps for further research
+- Create links bidirectionally (source notes should link back to research)`,
+  },
+  {
+    name: "daily-review",
+    description:
+      "Review recent daily notes, extract action items, and create a weekly or periodic summary.",
+    body: `# Daily Review
+
+When reviewing daily notes and creating summaries:
+
+## Process
+
+1. **Find recent daily notes** — search the vault for daily notes from the target period:
+   \`\`\`
+   ls -la <daily-notes-folder>/
+   \`\`\`
+2. **Read** each daily note from the period.
+3. **Extract and categorize**:
+   - Completed tasks (checked items)
+   - Open/pending tasks (unchecked items)
+   - Key events or meetings
+   - Ideas or insights worth following up
+   - Mood/energy patterns (if tracked)
+4. **Create a review note** with the summary.
+
+## Output Format
+
+\`\`\`markdown
+---
+title: "Review: <period>"
+date: <today>
+tags: [review, weekly]
+---
+
+## Period: <start date> — <end date>
+
+## Accomplishments
+- <What was completed this period>
+- <Key outcomes or milestones>
+
+## Pending / Carried Forward
+- [ ] <Task that still needs attention>
+- [ ] <Another pending item>
+
+## Key Events & Meetings
+- <Date>: <Event summary>
+
+## Ideas & Insights
+- <Interesting thought from [[Daily Note]]>
+
+## Patterns & Reflections
+<Any observations about productivity, focus, themes of the week>
+
+## Next Week Focus
+- [ ] <Priority 1>
+- [ ] <Priority 2>
+- [ ] <Priority 3>
+\`\`\`
+
+## Guidelines
+
+- Don't just copy — synthesize and consolidate
+- Carry forward incomplete tasks with context
+- Highlight recurring themes or blockers
+- Link back to specific daily notes for detail
+- Keep the review actionable — end with clear next steps`,
   },
 ];
 

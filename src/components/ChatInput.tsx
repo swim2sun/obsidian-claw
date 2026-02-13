@@ -57,13 +57,17 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const [selectedHintIndex, setSelectedHintIndex] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Filter skills that match current input
+  // Filter skills that match current input (trigger from "/" onwards)
   const skillHints = useMemo(() => {
-    if (!input.startsWith("/skill:") || skills.length === 0) return [];
-    const query = input.slice(7).toLowerCase(); // After "/skill:"
-    // Don't show hints if there's already a space (args part)
-    if (query.includes(" ")) return [];
-    return skills.filter((s) => s.name.toLowerCase().startsWith(query));
+    if (!input.startsWith("/") || skills.length === 0) return [];
+    // Don't show hints if there's already a space (user is typing args)
+    if (input.includes(" ")) return [];
+    // Match the full command pattern "/skill:name" against typed input
+    const typed = input.toLowerCase();
+    return skills.filter((s) => {
+      const command = `/skill:${s.name}`;
+      return command.toLowerCase().startsWith(typed);
+    });
   }, [input, skills]);
 
   // Show/hide hints based on input

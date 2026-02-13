@@ -32,11 +32,15 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [currentStreamingText, setCurrentStreamingText] = useState("");
   const [currentToolCalls, setCurrentToolCalls] = useState<ToolCallInfo[]>([]);
-  const [skills, setSkills] = useState<Skill[]>(plugin.skills);
+  const [skills, setSkills] = useState<Skill[]>(() => {
+    console.log(`[Pi Agent Chat] Initial skills from plugin: ${plugin.skills.length}`, plugin.skills.map(s => s.name));
+    return plugin.skills;
+  });
 
   // Listen for skills changes (hot reload, settings toggle, etc.)
   useEffect(() => {
     const handler = (_skills: Skill[]) => {
+      console.log(`[Pi Agent Chat] Skills updated via event: ${_skills.length}`, _skills.map((s: Skill) => s.name));
       setSkills([..._skills]);
     };
     // Use workspace events for cross-component communication
