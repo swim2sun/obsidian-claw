@@ -9,7 +9,19 @@
 import type { ToolDefinition, ToolResult } from "./types";
 import { validatePath } from "@/utils/pathSandbox";
 
-export function createEditTool(cwd: string): ToolDefinition {
+export interface EditToolOptions {
+  /** If true, skip confirmation and apply edits immediately */
+  autoAccept?: boolean;
+  /** Callback to request user confirmation before applying an edit */
+  requestConfirmation?: (info: {
+    filePath: string;
+    diff: string;
+    oldText: string;
+    newText: string;
+  }) => Promise<boolean>;
+}
+
+export function createEditTool(cwd: string, options?: EditToolOptions): ToolDefinition {
   const fs = require("node:fs") as typeof import("node:fs");
   const path = require("node:path") as typeof import("node:path");
 
@@ -143,6 +155,40 @@ export function createEditTool(cwd: string): ToolDefinition {
 
         if (signal?.aborted) throw new Error("Operation aborted");
 
+        // Generate diff for display / confirmation
+        const diff = generateSimpleDiff(
+          normalizedOldText,
+          normalizedNewText,
+          filePath
+        );
+
+        // ── Confirmation gate ──────────────────────────────────────
+        const needsConfirmation =
+          !options?.autoAccept && options?.requestConfirmation;
+
+        if (needsConfirmation) {
+          const approved = await options!.requestConfirmation!({
+            filePath,
+            diff,
+            oldText: normalizedOldText,
+            newText: normalizedNewText,
+          });
+
+          if (!approved) {
+            return {
+              content: `Edit to ${filePath} was rejected by the user.\n\n${diff}`,
+              isError: false,
+              details: {
+                type: "edit",
+                path: filePath,
+                diff,
+                rejected: true,
+              },
+            };
+          }
+        }
+
+        // ── Apply the edit ─────────────────────────────────────────
         // Restore original line endings if file used CRLF
         const useCRLF = rawContent.includes("\r\n");
         const finalContent = useCRLF
@@ -150,13 +196,6 @@ export function createEditTool(cwd: string): ToolDefinition {
           : newContent;
 
         await fs.promises.writeFile(absolutePath, finalContent, "utf-8");
-
-        // Generate simple diff for display
-        const diff = generateSimpleDiff(
-          normalizedOldText,
-          normalizedNewText,
-          filePath
-        );
 
         return {
           content: `Successfully replaced text in ${filePath}.\n\n${diff}`,

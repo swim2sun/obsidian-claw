@@ -191,6 +191,24 @@ export class PiAgentSettingTab extends PluginSettingTab {
           })
       );
 
+    // --- Edit Confirmation ---
+    containerEl.createEl("h2", { text: "Edit Confirmation" });
+
+    new Setting(containerEl)
+      .setName("Auto-accept Edits")
+      .setDesc(
+        "When enabled, file edits from the agent are applied immediately without preview. " +
+        "When disabled, a diff preview modal is shown for each edit, allowing you to Accept or Reject."
+      )
+      .addToggle((toggle) =>
+        toggle
+          .setValue(this.plugin.settings.autoAcceptEdits)
+          .onChange(async (value: boolean) => {
+            this.plugin.settings.autoAcceptEdits = value;
+            await this.plugin.saveSettings();
+          })
+      );
+
     // --- Tool Settings Section ---
     containerEl.createEl("h2", { text: "Tools" });
 

@@ -59,6 +59,9 @@ export interface PiAgentSettings {
   // Context settings
   autoIncludeActiveNote: boolean;
 
+  // Edit confirmation
+  autoAcceptEdits: boolean;
+
   // UI settings
   showToolResults: boolean;
 }
@@ -76,5 +79,6 @@ export const DEFAULT_SETTINGS: PiAgentSettings = {
   enabledTools: ["read", "bash", "edit", "write", "vault_search", "vault_info"],
   disabledSkills: [],
   autoIncludeActiveNote: true,
+  autoAcceptEdits: false,
   showToolResults: true,
 };

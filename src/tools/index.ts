@@ -7,7 +7,7 @@ import { Platform } from "obsidian";
 import type { ToolDefinition } from "./types";
 import { createReadTool } from "./readTool";
 import { createWriteTool } from "./writeTool";
-import { createEditTool } from "./editTool";
+import { createEditTool, type EditToolOptions } from "./editTool";
 import { createBashTool, type BashToolOptions } from "./bashTool";
 import { createVaultSearchTool } from "./vaultSearchTool";
 import { createVaultInfoTool } from "./vaultInfoTool";
@@ -21,13 +21,20 @@ export interface CreateToolsOptions {
   app: App;
   /** Hook called to request user confirmation for bash commands */
   requestBashConfirmation?: (command: string) => Promise<boolean>;
+  /** Hook called to request user confirmation for file edits (diff preview) */
+  requestEditConfirmation?: (info: {
+    filePath: string;
+    diff: string;
+    oldText: string;
+    newText: string;
+  }) => Promise<boolean>;
 }
 
 /**
  * Create all enabled tools based on settings and platform.
  */
 export function createTools(options: CreateToolsOptions): ToolDefinition[] {
-  const { cwd, settings, app, requestBashConfirmation } = options;
+  const { cwd, settings, app, requestBashConfirmation, requestEditConfirmation } = options;
   const tools: ToolDefinition[] = [];
 
   const enabled = new Set(settings.enabledTools);
@@ -42,9 +49,13 @@ export function createTools(options: CreateToolsOptions): ToolDefinition[] {
     tools.push(createWriteTool(cwd));
   }
 
-  // Edit tool — desktop only
+  // Edit tool — desktop only, with optional confirmation
   if (enabled.has("edit") && !Platform.isMobile) {
-    tools.push(createEditTool(cwd));
+    const editOptions: EditToolOptions = {
+      autoAccept: settings.autoAcceptEdits,
+      requestConfirmation: requestEditConfirmation,
+    };
+    tools.push(createEditTool(cwd, editOptions));
   }
 
   // Bash tool — desktop only, with safety options

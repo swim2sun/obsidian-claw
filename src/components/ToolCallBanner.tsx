@@ -172,6 +172,14 @@ function getStatusStyle(toolCall: ToolCallInfo): {
     return { dotClass: "running", label: "Running..." };
   }
   if (toolCall.result !== undefined) {
+    // Check for rejected edits
+    if (
+      toolCall.toolName === "edit" &&
+      toolCall.result.startsWith("Edit to ") &&
+      toolCall.result.includes("was rejected")
+    ) {
+      return { dotClass: "rejected", label: "Rejected" };
+    }
     return { dotClass: "completed", label: "Done" };
   }
   return { dotClass: "pending", label: "Pending" };

@@ -55,7 +55,7 @@ export type ToolResultDetails =
   | { type: "bash"; exitCode: number | null; output: string }
   | { type: "read"; path: string; lineCount: number }
   | { type: "write"; path: string; bytesWritten: number }
-  | { type: "edit"; path: string; diff: string };
+  | { type: "edit"; path: string; diff: string; rejected?: boolean };
 
 // ─── Tool update callback (for streaming bash output) ───────────────────────
 
