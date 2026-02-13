@@ -2,7 +2,8 @@ import * as React from "react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { App, MarkdownRenderer, Component } from "obsidian";
 import { AI_SENDER, USER_SENDER } from "@/constants";
-import type { ChatMessage } from "@/types";
+import type { ChatMessage, ToolCallInfo } from "@/types";
+import { ToolCallBanner } from "@/components/ToolCallBanner";
 
 // ─── Icons (inline SVGs — no lucide dependency needed) ────────────────────
 
@@ -161,6 +162,11 @@ const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
         isUser ? "pi-agent-message-user" : "pi-agent-message-assistant"
       }`}
     >
+      {/* Tool calls banner (before text content) */}
+      {message.toolCalls && message.toolCalls.length > 0 && (
+        <ToolCallBanner toolCalls={message.toolCalls} />
+      )}
+
       {/* Message content */}
       {isError ? (
         <div className="pi-agent-error-message">{message.content}</div>
@@ -227,13 +233,14 @@ function formatTimestamp(ts: number): string {
 interface ChatMessagesProps {
   messages: ChatMessage[];
   currentStreamingText: string;
+  currentStreamingToolCalls?: ToolCallInfo[];
   isLoading: boolean;
   app: App;
   onDeleteMessage?: (id: string) => void;
 }
 
 export const ChatMessages = memo<ChatMessagesProps>(
-  ({ messages, currentStreamingText, isLoading, app, onDeleteMessage }) => {
+  ({ messages, currentStreamingText, currentStreamingToolCalls, isLoading, app, onDeleteMessage }) => {
     const scrollContainerRef = useRef<HTMLDivElement>(null);
     const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -297,8 +304,8 @@ export const ChatMessages = memo<ChatMessagesProps>(
           />
         ))}
 
-        {/* Streaming message */}
-        {isLoading && currentStreamingText && (
+        {/* Streaming message (text and/or tool calls) */}
+        {isLoading && (currentStreamingText || (currentStreamingToolCalls && currentStreamingToolCalls.length > 0)) && (
           <ChatSingleMessage
             key="streaming"
             message={{
@@ -306,14 +313,15 @@ export const ChatMessages = memo<ChatMessagesProps>(
               sender: AI_SENDER,
               content: currentStreamingText,
               timestamp: Date.now(),
+              toolCalls: currentStreamingToolCalls,
             }}
             app={app}
             isStreaming={true}
           />
         )}
 
-        {/* Loading indicator (no text yet) */}
-        {isLoading && !currentStreamingText && (
+        {/* Loading indicator (no text and no tool calls yet) */}
+        {isLoading && !currentStreamingText && (!currentStreamingToolCalls || currentStreamingToolCalls.length === 0) && (
           <div className="pi-agent-message pi-agent-message-assistant">
             <div className="tw-flex tw-items-center tw-gap-2 tw-py-2">
               <span className="pi-agent-spinner" />

@@ -1,13 +1,25 @@
+/**
+ * Chat — main chat component.
+ *
+ * Phase 2: Uses AgentService for the agent loop with tool calling support.
+ * The agent conversation (including tool calls/results) is maintained internally,
+ * while the UI-facing ChatMessage[] is derived from it.
+ */
+
 import * as React from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { App } from "obsidian";
 import type PiAgentPlugin from "@/main";
 import { AI_SENDER, USER_SENDER } from "@/constants";
-import type { ChatMessage } from "@/types";
+import type { ChatMessage, ToolCallInfo } from "@/types";
 import { ChatInput } from "@/components/ChatInput";
 import { ChatMessages } from "@/components/ChatMessages";
 import { ChatControls } from "@/components/ChatControls";
-import { LLMService } from "@/services/LLMService";
+import { AgentService } from "@/services/AgentService";
+import type {
+  AgentConversationMessage,
+  AgentEvent,
+} from "@/services/agentTypes";
 
 interface ChatProps {
   plugin: PiAgentPlugin;
@@ -18,96 +30,185 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [currentStreamingText, setCurrentStreamingText] = useState("");
-  const abortControllerRef = useRef<AbortController | null>(null);
-  const llmServiceRef = useRef<LLMService | null>(null);
+  const [currentToolCalls, setCurrentToolCalls] = useState<ToolCallInfo[]>([]);
 
-  // Initialize LLM service
-  useEffect(() => {
-    llmServiceRef.current = new LLMService(
-      plugin.settings,
-      // Callback to persist refreshed Antigravity tokens
-      async (updatedCredentials) => {
-        plugin.settings.antigravityCredentials = updatedCredentials;
-        await plugin.saveSettings();
-      }
-    );
-    return () => {
-      llmServiceRef.current = null;
-    };
-  }, [
-    plugin.settings.provider,
-    plugin.settings.modelId,
-    plugin.settings.apiKey,
-    plugin.settings.antigravityCredentials,
-  ]);
+  // Agent conversation history (internal, includes tool results)
+  const conversationRef = useRef<AgentConversationMessage[]>([]);
+  const agentRef = useRef<AgentService | null>(null);
+  // Track agent errors during the loop
+  const agentErrorRef = useRef<string | null>(null);
 
-  const generateId = () => {
-    return Date.now().toString(36) + Math.random().toString(36).substr(2);
-  };
+  // Generate unique ID
+  const generateId = () =>
+    Date.now().toString(36) + Math.random().toString(36).substr(2);
+
+  // ─── Agent Event Handler ────────────────────────────────────────────
+
+  const handleAgentEvent = useCallback((event: AgentEvent) => {
+    switch (event.type) {
+      case "agent_start":
+        agentErrorRef.current = null;
+        break;
+
+      case "text_chunk":
+        setCurrentStreamingText((prev) => prev + event.text);
+        break;
+
+      case "text_done":
+        break;
+
+      case "tool_call_start":
+        setCurrentToolCalls((prev) => [
+          ...prev,
+          {
+            id: event.toolCall.id,
+            toolName: event.toolCall.name,
+            displayName: getToolDisplayName(event.toolCall.name),
+            args: event.toolCall.args,
+            isExecuting: true,
+          },
+        ]);
+        break;
+
+      case "tool_output_update":
+        setCurrentToolCalls((prev) =>
+          prev.map((tc) =>
+            tc.id === event.toolCallId
+              ? { ...tc, result: event.partialOutput }
+              : tc
+          )
+        );
+        break;
+
+      case "tool_call_end":
+        setCurrentToolCalls((prev) =>
+          prev.map((tc) =>
+            tc.id === event.toolCallId
+              ? {
+                  ...tc,
+                  result: event.result,
+                  isExecuting: false,
+                  error: event.isError ? event.result : undefined,
+                }
+              : tc
+          )
+        );
+        break;
+
+      case "turn_complete":
+        break;
+
+      case "agent_done":
+        break;
+
+      case "agent_error":
+        // Store the error so handleSendMessage can display it
+        agentErrorRef.current = event.error;
+        console.error("[Chat] Agent error:", event.error);
+        break;
+    }
+  }, []);
+
+  // ─── Send Message ───────────────────────────────────────────────────
 
   const handleSendMessage = useCallback(
     async (content: string) => {
       if (!content.trim() || isLoading) return;
 
-      const llmService = llmServiceRef.current;
-      if (!llmService) return;
-
-      // Add user message
+      // Add user message to UI
       const userMessage: ChatMessage = {
         id: generateId(),
         sender: USER_SENDER,
         content: content.trim(),
         timestamp: Date.now(),
       };
-
       setMessages((prev) => [...prev, userMessage]);
       setIsLoading(true);
       setCurrentStreamingText("");
+      setCurrentToolCalls([]);
+      agentErrorRef.current = null;
 
-      // Create abort controller
-      const abortController = new AbortController();
-      abortControllerRef.current = abortController;
+      // Create agent service for this interaction
+      const agent = new AgentService(
+        plugin.settings,
+        app,
+        handleAgentEvent,
+        async (updatedCredentials) => {
+          plugin.settings.antigravityCredentials = updatedCredentials;
+          await plugin.saveSettings();
+        }
+      );
+      agentRef.current = agent;
 
       try {
-        // Get vault path as cwd
-        const vaultPath = (app.vault.adapter as any).basePath || "";
-
-        // Build messages for LLM
-        const allMessages = [...messages, userMessage];
-        const llmMessages = allMessages.map((msg) => ({
-          role:
-            msg.sender === USER_SENDER
-              ? ("user" as const)
-              : ("assistant" as const),
-          content: msg.content,
-        }));
-
-        // Stream response
-        let fullResponse = "";
-
-        await llmService.streamChat(
-          llmMessages,
-          vaultPath,
-          (chunk: string) => {
-            if (abortController.signal.aborted) return;
-            fullResponse += chunk;
-            setCurrentStreamingText(fullResponse);
-          },
-          abortController.signal
+        // Run agent loop
+        const updatedConversation = await agent.sendMessage(
+          content.trim(),
+          conversationRef.current
         );
 
-        // Add final AI message
-        if (!abortController.signal.aborted && fullResponse) {
+        // Update conversation ref
+        conversationRef.current = updatedConversation;
+
+        // Build the final assistant message for UI
+        // Find messages after the last user message in this run
+        const lastUserIdx = findLastUserMessageIndex(updatedConversation);
+        const newMessages = lastUserIdx >= 0
+          ? updatedConversation.slice(lastUserIdx + 1)
+          : [];
+
+        // Collect all text and tool calls from assistant messages in this run
+        let finalText = "";
+        const allToolCalls: ToolCallInfo[] = [];
+
+        for (const msg of newMessages) {
+          if (msg.role === "assistant") {
+            if (msg.content) {
+              finalText = msg.content; // Keep last assistant text
+            }
+            if (msg.toolCalls) {
+              for (const tc of msg.toolCalls) {
+                // Find the corresponding tool result
+                const resultMsg = newMessages.find(
+                  (m) =>
+                    m.role === "tool_result" && m.toolCallId === tc.id
+                );
+                allToolCalls.push({
+                  id: tc.id,
+                  toolName: tc.name,
+                  displayName: getToolDisplayName(tc.name),
+                  args: tc.args,
+                  result: resultMsg?.role === "tool_result" ? resultMsg.content : undefined,
+                  isExecuting: false,
+                  error:
+                    resultMsg?.role === "tool_result" && resultMsg.isError
+                      ? resultMsg.content
+                      : undefined,
+                });
+              }
+            }
+          }
+        }
+
+        // If there was an agent error and no text, show the error
+        if (!finalText && agentErrorRef.current) {
+          finalText = `⚠️ ${agentErrorRef.current}`;
+        }
+
+        // Add assistant message to UI
+        if (finalText || allToolCalls.length > 0) {
           const aiMessage: ChatMessage = {
             id: generateId(),
             sender: AI_SENDER,
-            content: fullResponse,
+            content: finalText,
             timestamp: Date.now(),
+            toolCalls: allToolCalls.length > 0 ? allToolCalls : undefined,
+            isErrorMessage: !!agentErrorRef.current && !finalText.startsWith("⚠️") ? false : !!agentErrorRef.current,
           };
           setMessages((prev) => [...prev, aiMessage]);
         }
       } catch (error: any) {
-        if (error.name !== "AbortError" && !abortController.signal.aborted) {
+        if (error.name !== "AbortError") {
           const errorMessage: ChatMessage = {
             id: generateId(),
             sender: AI_SENDER,
@@ -120,30 +221,36 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
       } finally {
         setIsLoading(false);
         setCurrentStreamingText("");
-        abortControllerRef.current = null;
+        setCurrentToolCalls([]);
+        agentRef.current = null;
       }
     },
-    [messages, isLoading, app]
+    [messages, isLoading, app, plugin, handleAgentEvent]
   );
 
+  // ─── Stop / New Chat / Delete ───────────────────────────────────────
+
   const handleStopGeneration = useCallback(() => {
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-    }
+    agentRef.current?.abort();
   }, []);
 
   const handleNewChat = useCallback(() => {
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-    }
+    agentRef.current?.abort();
     setMessages([]);
     setCurrentStreamingText("");
+    setCurrentToolCalls([]);
     setIsLoading(false);
+    conversationRef.current = [];
   }, []);
 
   const handleDeleteMessage = useCallback((id: string) => {
     setMessages((prev) => prev.filter((msg) => msg.id !== id));
   }, []);
+
+  // ─── Render ─────────────────────────────────────────────────────────
+
+  const streamingToolCalls =
+    currentToolCalls.length > 0 ? currentToolCalls : undefined;
 
   return (
     <div className="pi-agent-chat">
@@ -151,6 +258,7 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
       <ChatMessages
         messages={messages}
         currentStreamingText={currentStreamingText}
+        currentStreamingToolCalls={streamingToolCalls}
         isLoading={isLoading}
         app={app}
         onDeleteMessage={handleDeleteMessage}
@@ -164,3 +272,30 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
     </div>
   );
 };
+
+// ─── Helpers ────────────────────────────────────────────────────────────
+
+function getToolDisplayName(toolName: string): string {
+  switch (toolName) {
+    case "read":
+      return "Read File";
+    case "write":
+      return "Write File";
+    case "edit":
+      return "Edit File";
+    case "bash":
+      return "Bash";
+    default:
+      return toolName;
+  }
+}
+
+/**
+ * Find the index of the last "user" message in the conversation.
+ */
+function findLastUserMessageIndex(conversation: AgentConversationMessage[]): number {
+  for (let i = conversation.length - 1; i >= 0; i--) {
+    if (conversation[i].role === "user") return i;
+  }
+  return -1;
+}

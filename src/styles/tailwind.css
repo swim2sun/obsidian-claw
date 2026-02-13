@@ -419,49 +419,210 @@
   animation: pi-agent-dots 1.5s steps(1) infinite;
 }
 
-/* ─── Tool Call Banner ─────────────────────────────────────────────────── */
+/* ─── Tool Call Banners ────────────────────────────────────────────────── */
 
-.pi-agent-tool-call {
-  margin: 8px 0;
+.pi-tool-calls {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.pi-tool-call {
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-m);
   overflow: hidden;
+  transition: border-color 0.15s ease;
 }
 
-.pi-agent-tool-call-header {
+.pi-tool-call:hover {
+  border-color: var(--background-modifier-border-hover, var(--background-modifier-border));
+}
+
+.pi-tool-call-error {
+  border-color: color-mix(in srgb, var(--text-error) 40%, transparent);
+}
+
+/* Tool call header — clickable row */
+.pi-tool-call-header {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
+  gap: 6px;
+  padding: 5px 10px;
   cursor: pointer;
   background-color: var(--background-secondary);
+  border: none;
+  width: 100%;
+  text-align: left;
   font-size: var(--font-ui-smaller);
   color: var(--text-muted);
+  transition: background-color 0.1s ease;
 }
 
-.pi-agent-tool-call-header:hover {
+.pi-tool-call-header:hover {
   background-color: var(--background-modifier-hover);
 }
 
-.pi-agent-tool-call-content {
-  padding: 8px 12px;
-  border-top: 1px solid var(--background-modifier-border);
-  font-family: var(--font-monospace);
-  font-size: var(--font-smaller);
-  white-space: pre-wrap;
-  overflow-x: auto;
+/* Chevron icon rotation */
+.pi-tool-call-chevron {
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+  color: var(--text-faint);
 }
 
-/* Terminal-style output for bash */
-.pi-agent-terminal-output {
-  background-color: var(--color-base-00);
+.pi-tool-call-chevron.expanded {
+  transform: rotate(90deg);
+}
+
+/* Tool icon */
+.pi-tool-call-icon {
+  display: flex;
+  align-items: center;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+/* Tool name */
+.pi-tool-call-name {
+  font-weight: var(--font-medium);
   color: var(--text-normal);
-  padding: 8px 12px;
+  flex-shrink: 0;
+}
+
+/* Brief args display */
+.pi-tool-call-args-brief {
+  color: var(--text-faint);
+  font-family: var(--font-monospace);
+  font-size: 0.85em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+
+/* Status indicator */
+.pi-tool-call-status {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.85em;
+  flex-shrink: 0;
+  margin-left: auto;
+  padding-left: 8px;
+}
+
+.pi-tool-call-status.running {
+  color: var(--interactive-accent);
+}
+
+.pi-tool-call-status.completed {
+  color: var(--text-success);
+}
+
+.pi-tool-call-status.error {
+  color: var(--text-error);
+}
+
+.pi-tool-call-status.pending {
+  color: var(--text-faint);
+}
+
+.pi-tool-call-status .pi-agent-spinner {
+  width: 10px;
+  height: 10px;
+  border-width: 1.5px;
+}
+
+/* Expanded body */
+.pi-tool-call-body {
+  border-top: 1px solid var(--background-modifier-border);
+  padding: 8px 10px;
+  background-color: var(--background-primary);
+}
+
+.pi-tool-call-section {
+  margin-bottom: 6px;
+}
+
+.pi-tool-call-section:last-child {
+  margin-bottom: 0;
+}
+
+.pi-tool-call-section-label {
+  font-size: var(--font-smallest);
+  color: var(--text-faint);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 3px;
+}
+
+.pi-tool-call-section-label.pi-tool-call-error-label {
+  color: var(--text-error);
+}
+
+/* Code display (for args) */
+.pi-tool-call-code {
+  background-color: var(--background-primary-alt);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  padding: 6px 8px;
   font-family: var(--font-monospace);
   font-size: var(--font-smaller);
   white-space: pre-wrap;
-  overflow-x: auto;
+  word-break: break-all;
+  color: var(--text-normal);
+  margin: 0;
+}
+
+/* Output display (for results) */
+.pi-tool-call-output {
+  background-color: var(--color-base-00, var(--background-primary-alt));
+  border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-s);
+  padding: 6px 8px;
+  font-family: var(--font-monospace);
+  font-size: var(--font-smaller);
+  white-space: pre-wrap;
+  word-break: break-all;
+  color: var(--text-normal);
+  max-height: 200px;
+  overflow-y: auto;
+  margin: 0;
+}
+
+.pi-tool-call-error-output {
+  color: var(--text-error);
+  background-color: color-mix(in srgb, var(--text-error) 5%, var(--background-primary));
+}
+
+/* ─── Bash Confirm Modal ──────────────────────────────────────────────── */
+
+.pi-confirm-title {
+  margin-top: 0;
+}
+
+.pi-confirm-description {
+  color: var(--text-muted);
+}
+
+.pi-confirm-command {
+  background-color: var(--color-base-00, var(--background-primary-alt));
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  padding: 10px 12px;
+  margin: 8px 0;
+}
+
+.pi-confirm-command code {
+  font-family: var(--font-monospace);
+  font-size: var(--font-text-size);
+  color: var(--text-normal);
+}
+
+.pi-confirm-warning {
+  color: var(--text-warning, var(--text-error));
+  font-size: var(--font-ui-small);
 }
 
 /* ─── Error message ────────────────────────────────────────────────────── */

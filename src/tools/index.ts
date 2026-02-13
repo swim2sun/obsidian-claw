@@ -1,0 +1,74 @@
+/**
+ * Tool registry — creates and manages available tools.
+ */
+
+import { Platform } from "obsidian";
+import type { ToolDefinition } from "./types";
+import { createReadTool } from "./readTool";
+import { createWriteTool } from "./writeTool";
+import { createEditTool } from "./editTool";
+import { createBashTool, type BashToolOptions } from "./bashTool";
+import type { PiAgentSettings } from "@/types";
+
+export { type ToolDefinition, type ToolCall, type ToolCallStatus, type ToolResult } from "./types";
+
+export interface CreateToolsOptions {
+  cwd: string;
+  settings: PiAgentSettings;
+  /** Hook called before bash execution (for confirmation dialog) */
+  bashBeforeExecute?: (command: string) => Promise<boolean>;
+}
+
+/**
+ * Create all enabled tools based on settings and platform.
+ */
+export function createTools(options: CreateToolsOptions): ToolDefinition[] {
+  const { cwd, settings, bashBeforeExecute } = options;
+  const tools: ToolDefinition[] = [];
+
+  const enabled = new Set(settings.enabledTools);
+
+  // Read tool — always available
+  if (enabled.has("read")) {
+    tools.push(createReadTool(cwd));
+  }
+
+  // Write tool — desktop only
+  if (enabled.has("write") && !Platform.isMobile) {
+    tools.push(createWriteTool(cwd));
+  }
+
+  // Edit tool — desktop only
+  if (enabled.has("edit") && !Platform.isMobile) {
+    tools.push(createEditTool(cwd));
+  }
+
+  // Bash tool — desktop only, with safety options
+  if (enabled.has("bash") && settings.enableBash && !Platform.isMobile) {
+    const bashOptions: BashToolOptions = {
+      blacklist: settings.bashBlacklist,
+      defaultTimeout: Math.floor(settings.bashTimeout / 1000),
+      beforeExecute: settings.bashConfirmation ? bashBeforeExecute : undefined,
+    };
+    tools.push(createBashTool(cwd, bashOptions));
+  }
+
+  return tools;
+}
+
+/**
+ * Convert tool definitions to the format expected by LLM function calling.
+ */
+export function toolsToFunctionDefinitions(
+  tools: ToolDefinition[]
+): Array<{
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+}> {
+  return tools.map((tool) => ({
+    name: tool.name,
+    description: tool.description,
+    parameters: tool.parameters as unknown as Record<string, unknown>,
+  }));
+}

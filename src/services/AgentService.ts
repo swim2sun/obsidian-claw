@@ -1,0 +1,294 @@
+/**
+ * AgentService — orchestrates the agent loop.
+ *
+ * Flow:
+ * 1. User sends a message
+ * 2. LLM responds with text and/or tool calls
+ * 3. If tool calls present: execute tools → feed results back → goto 2
+ * 4. If no tool calls: agent is done
+ *
+ * Emits AgentEvents for the UI to consume.
+ */
+
+import { App, Platform } from "obsidian";
+import type { PiAgentSettings, AntigravityCredentials } from "@/types";
+import type { ToolDefinition, ToolResult } from "@/tools/types";
+import { createTools, type CreateToolsOptions } from "@/tools/index";
+import { LLMService } from "@/services/LLMService";
+import { showBashConfirmation } from "@/components/BashConfirmModal";
+import type {
+  AgentConversationMessage,
+  AssistantMessage,
+  AgentToolCall,
+  AgentEvent,
+  AgentEventListener,
+  LLMResponse,
+} from "@/services/agentTypes";
+
+// Maximum number of agent turns (to prevent infinite loops)
+const MAX_TURNS = 20;
+
+export class AgentService {
+  private settings: PiAgentSettings;
+  private app: App;
+  private llmService: LLMService;
+  private tools: ToolDefinition[] = [];
+  private abortController: AbortController | null = null;
+  private listener: AgentEventListener;
+
+  constructor(
+    settings: PiAgentSettings,
+    app: App,
+    listener: AgentEventListener,
+    onCredentialsUpdated?: (credentials: AntigravityCredentials) => void
+  ) {
+    this.settings = settings;
+    this.app = app;
+    this.listener = listener;
+    this.llmService = new LLMService(settings, onCredentialsUpdated);
+    this.initTools();
+  }
+
+  /**
+   * Initialize tools based on settings and platform.
+   */
+  private initTools(): void {
+    const vaultPath = this.getVaultPath();
+    const options: CreateToolsOptions = {
+      cwd: vaultPath,
+      settings: this.settings,
+      bashBeforeExecute: this.settings.bashConfirmation
+        ? (command: string) => this.requestBashConfirmation(command)
+        : undefined,
+    };
+    this.tools = createTools(options);
+  }
+
+  /**
+   * Get the vault's base path on disk.
+   */
+  private getVaultPath(): string {
+    return (this.app.vault.adapter as any).basePath || "";
+  }
+
+  /**
+   * Request user confirmation for a bash command via Obsidian modal.
+   */
+  private requestBashConfirmation(command: string): Promise<boolean> {
+    return showBashConfirmation(this.app, command);
+  }
+
+  /**
+   * Emit an event to the listener.
+   */
+  private emit(event: AgentEvent): void {
+    try {
+      this.listener(event);
+    } catch {
+      // Listener should not throw, but we swallow errors to prevent agent crash
+    }
+  }
+
+  /**
+   * Send a user message and run the agent loop.
+   *
+   * @param userContent  The user's message text
+   * @param history      Previous conversation history (AgentConversationMessages)
+   * @returns The full conversation history including new messages
+   */
+  async sendMessage(
+    userContent: string,
+    history: AgentConversationMessage[]
+  ): Promise<AgentConversationMessage[]> {
+    // Create a copy of the history to avoid mutation
+    const conversation: AgentConversationMessage[] = [
+      ...history,
+      { role: "user", content: userContent },
+    ];
+
+    // Create abort controller
+    this.abortController = new AbortController();
+    const signal = this.abortController.signal;
+
+    this.emit({ type: "agent_start" });
+
+    try {
+      const vaultPath = this.getVaultPath();
+      let turnIndex = 0;
+
+      while (turnIndex < MAX_TURNS) {
+        if (signal.aborted) throw new Error("Agent was aborted");
+
+        // ── Call LLM ──────────────────────────────────────────────
+        let fullText = "";
+
+        let llmResponse: LLMResponse;
+        try {
+          llmResponse = await this.llmService.streamWithTools(
+            conversation,
+            this.tools,
+            vaultPath,
+            {
+              onText: (chunk) => {
+                fullText += chunk;
+                this.emit({ type: "text_chunk", text: chunk });
+              },
+              onToolCall: (toolCall) => {
+                this.emit({ type: "tool_call_start", toolCall });
+              },
+            },
+            signal
+          );
+        } catch (llmError: any) {
+          // LLM call failed — log and add error to conversation so the
+          // user can see what happened, but don't crash the whole agent
+          console.error("[AgentService] LLM call failed at turn", turnIndex, llmError);
+
+          const errorText = `⚠️ LLM error: ${llmError.message || "Unknown error"}`;
+          this.emit({ type: "text_chunk", text: errorText });
+
+          conversation.push({
+            role: "assistant",
+            content: errorText,
+          });
+
+          this.emit({ type: "agent_error", error: llmError.message || "LLM call failed" });
+          break; // Stop the loop but return the conversation with what we have
+        }
+
+        // Sync text from response
+        fullText = llmResponse.text;
+
+        if (fullText) {
+          this.emit({ type: "text_done", fullText });
+        }
+
+        // ── Add assistant message to conversation ─────────────────
+        // Include source provider/model and textSignature for accurate
+        // replay of thoughtSignatures on subsequent turns.
+        // See: pi-mono/packages/ai/src/providers/google-shared.ts
+        const assistantMsg: AssistantMessage = {
+          role: "assistant",
+          content: fullText,
+          toolCalls: llmResponse.toolCalls.length > 0 ? llmResponse.toolCalls : undefined,
+          sourceProvider: this.settings.provider,
+          sourceModel: this.settings.modelId,
+          textSignature: llmResponse.textSignature,
+        };
+        conversation.push(assistantMsg);
+
+        // ── If no tool calls, agent is done ───────────────────────
+        if (llmResponse.toolCalls.length === 0) {
+          this.emit({ type: "turn_complete", turnIndex });
+          break;
+        }
+
+        // ── Execute tool calls ────────────────────────────────────
+        for (const toolCall of llmResponse.toolCalls) {
+          if (signal.aborted) throw new Error("Agent was aborted");
+
+          const tool = this.tools.find((t) => t.name === toolCall.name);
+          let result: ToolResult;
+
+          if (!tool) {
+            result = {
+              content: `Tool "${toolCall.name}" not found. Available tools: ${this.tools.map((t) => t.name).join(", ")}`,
+              isError: true,
+            };
+          } else {
+            try {
+              result = await tool.execute(
+                toolCall.args,
+                signal,
+                // onUpdate callback for streaming tools like bash
+                (partialResult) => {
+                  this.emit({
+                    type: "tool_output_update",
+                    toolCallId: toolCall.id,
+                    partialOutput: partialResult.content,
+                  });
+                }
+              );
+            } catch (error: any) {
+              console.error("[AgentService] Tool execution error:", toolCall.name, error);
+              result = {
+                content: `Tool execution error: ${error.message || String(error)}`,
+                isError: true,
+              };
+            }
+          }
+
+          // Emit tool result
+          this.emit({
+            type: "tool_call_end",
+            toolCallId: toolCall.id,
+            result: result.content,
+            isError: result.isError || false,
+          });
+
+          // Add tool result to conversation
+          conversation.push({
+            role: "tool_result",
+            toolCallId: toolCall.id,
+            toolName: toolCall.name,
+            content: result.content,
+            isError: result.isError,
+          });
+        }
+
+        this.emit({ type: "turn_complete", turnIndex });
+        turnIndex++;
+
+        console.log(`[AgentService] Turn ${turnIndex} complete, continuing agent loop...`);
+      }
+
+      if (turnIndex >= MAX_TURNS) {
+        const errorText = `Agent reached maximum number of turns (${MAX_TURNS}). This may indicate a loop.`;
+        console.warn("[AgentService]", errorText);
+        this.emit({ type: "agent_error", error: errorText });
+      }
+
+      // Get final text from the last assistant message
+      const lastAssistant = [...conversation]
+        .reverse()
+        .find((m) => m.role === "assistant") as AssistantMessage | undefined;
+      const finalText = lastAssistant?.content || "";
+
+      this.emit({ type: "agent_done", finalText });
+
+      return conversation;
+    } catch (error: any) {
+      console.error("[AgentService] Agent loop error:", error);
+      if (error.name !== "AbortError" && !signal.aborted) {
+        this.emit({
+          type: "agent_error",
+          error: error.message || "Unknown error occurred",
+        });
+      }
+      return conversation;
+    } finally {
+      this.abortController = null;
+    }
+  }
+
+  /**
+   * Abort the current agent run.
+   */
+  abort(): void {
+    this.abortController?.abort();
+  }
+
+  /**
+   * Check if the agent is currently running.
+   */
+  get isRunning(): boolean {
+    return this.abortController !== null;
+  }
+
+  /**
+   * Get the list of available tools (for display purposes).
+   */
+  get availableTools(): ToolDefinition[] {
+    return this.tools;
+  }
+}

@@ -6,11 +6,23 @@
  * - Anthropic (Claude — API key)
  * - OpenAI (GPT — API key)
  *
+ * Message conversion logic follows pi-mono/packages/ai/src/providers/ — specifically:
+ * - google-shared.ts: convertMessages, isThinkingPart, retainThoughtSignature, resolveThoughtSignature
+ * - transform-messages.ts: transformMessages (orphaned tool calls, cross-model normalization)
+ *
  * NOTE: Antigravity uses Node.js `https` module (not browser `fetch`)
  * to bypass Electron CORS restrictions on cloudcode-pa.googleapis.com.
  */
 
 import type { PiAgentSettings, AntigravityCredentials } from "@/types";
+import type { ToolDefinition } from "@/tools/types";
+import type {
+  AgentConversationMessage,
+  AssistantMessage,
+  AgentToolCall,
+  LLMResponse,
+  StreamCallbacks,
+} from "@/services/agentTypes";
 import { DEFAULT_SYSTEM_PROMPT } from "@/constants";
 import { ensureValidToken } from "@/services/AntigravityOAuth";
 
@@ -40,9 +52,9 @@ const ANTIGRAVITY_SYSTEM_INSTRUCTION =
   "**Absolute paths only**" +
   "**Proactiveness**";
 
-// ─── Types ─────────────────────────────────────────────────────────────
+// ─── Gemini Content Types ─────────────────────────────────────────────
 
-interface ContentPart {
+interface GeminiPart {
   text?: string;
   thought?: boolean;
   thoughtSignature?: string;
@@ -51,23 +63,38 @@ interface ContentPart {
     args: Record<string, unknown>;
     id?: string;
   };
+  functionResponse?: {
+    name: string;
+    response: Record<string, unknown>;
+    id?: string;
+  };
 }
 
-interface Content {
+interface GeminiContent {
   role: string;
-  parts: ContentPart[];
+  parts: GeminiPart[];
 }
 
 interface CloudCodeAssistRequest {
   project: string;
   model: string;
   request: {
-    contents: Content[];
+    contents: GeminiContent[];
     sessionId?: string;
     systemInstruction?: { role?: string; parts: { text: string }[] };
     generationConfig?: {
       maxOutputTokens?: number;
       temperature?: number;
+      thinkingConfig?: {
+        thinkingBudget?: number;
+        includeThoughts?: boolean;
+      };
+    };
+    tools?: Array<{ functionDeclarations: Array<Record<string, unknown>> }>;
+    toolConfig?: {
+      functionCallingConfig?: {
+        mode?: string;
+      };
     };
   };
   requestType?: string;
@@ -80,7 +107,7 @@ interface CloudCodeAssistResponseChunk {
     candidates?: Array<{
       content?: {
         role: string;
-        parts?: ContentPart[];
+        parts?: GeminiPart[];
       };
       finishReason?: string;
     }>;
@@ -90,6 +117,55 @@ interface CloudCodeAssistResponseChunk {
       totalTokenCount?: number;
     };
   };
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+//  thoughtSignature utilities
+//  Ported from: pi-mono/packages/ai/src/providers/google-shared.ts
+// ═══════════════════════════════════════════════════════════════════════
+
+/**
+ * Determines whether a streamed Gemini Part should be treated as "thinking".
+ *
+ * Protocol note: `thought: true` is the definitive marker for thinking content.
+ * `thoughtSignature` can appear on ANY part type — it does NOT indicate thinking.
+ */
+function isThinkingPart(part: Pick<GeminiPart, "thought" | "thoughtSignature">): boolean {
+  return part.thought === true;
+}
+
+/**
+ * Retain thought signatures during streaming.
+ *
+ * Some backends only send `thoughtSignature` on the first delta; later deltas may omit it.
+ * This preserves the last non-empty signature for the current block.
+ */
+function retainThoughtSignature(
+  existing: string | undefined,
+  incoming: string | undefined
+): string | undefined {
+  if (typeof incoming === "string" && incoming.length > 0) return incoming;
+  return existing;
+}
+
+/** Thought signatures must be valid base64 for Google APIs (TYPE_BYTES). */
+const base64SignaturePattern = /^[A-Za-z0-9+/]+={0,2}$/;
+
+function isValidThoughtSignature(signature: string | undefined): boolean {
+  if (!signature) return false;
+  if (signature.length % 4 !== 0) return false;
+  return base64SignaturePattern.test(signature);
+}
+
+/**
+ * Only keep signatures from the same provider/model and with valid base64.
+ * Ported from: pi-mono/packages/ai/src/providers/google-shared.ts
+ */
+function resolveThoughtSignature(
+  isSameProviderAndModel: boolean,
+  signature: string | undefined
+): string | undefined {
+  return isSameProviderAndModel && isValidThoughtSignature(signature) ? signature : undefined;
 }
 
 // ─── Service ───────────────────────────────────────────────────────────
@@ -106,8 +182,54 @@ export class LLMService {
     this.onCredentialsUpdated = onCredentialsUpdated;
   }
 
+  // ═══════════════════════════════════════════════════════════════════════
+  //  streamWithTools — main method for agent loop (supports tool calling)
+  // ═══════════════════════════════════════════════════════════════════════
+
   /**
-   * Stream a chat completion from the configured LLM provider.
+   * Stream a chat completion with tool calling support.
+   *
+   * @param messages  Full conversation history (user + assistant + tool_result)
+   * @param tools     Available tool definitions
+   * @param cwd       Current working directory (for system prompt)
+   * @param callbacks Stream callbacks for text and tool calls
+   * @param signal    Abort signal
+   * @returns Structured response with text and tool calls
+   */
+  async streamWithTools(
+    messages: AgentConversationMessage[],
+    tools: ToolDefinition[],
+    cwd: string,
+    callbacks: StreamCallbacks,
+    signal?: AbortSignal
+  ): Promise<LLMResponse> {
+    const systemPrompt = (this.settings.systemPrompt || DEFAULT_SYSTEM_PROMPT).replace(
+      "{{cwd}}",
+      cwd
+    );
+
+    const { provider, modelId, apiKey } = this.settings;
+
+    switch (provider) {
+      case "antigravity":
+        return this.streamAntigravityWithTools(messages, tools, systemPrompt, modelId, callbacks, signal);
+      case "anthropic":
+        if (!apiKey) throw new Error("No API key configured. Set your Anthropic API key in Pi Agent settings.");
+        return this.streamAnthropicWithTools(messages, tools, systemPrompt, modelId, apiKey, callbacks, signal);
+      case "openai":
+        if (!apiKey) throw new Error("No API key configured. Set your OpenAI API key in Pi Agent settings.");
+        return this.streamOpenAIWithTools(messages, tools, systemPrompt, modelId, apiKey, callbacks, signal);
+      default:
+        throw new Error(`Unsupported provider: ${provider}`);
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════
+  //  Legacy streamChat — simple text streaming (for backward compat)
+  // ═══════════════════════════════════════════════════════════════════════
+
+  /**
+   * Stream a simple chat completion (no tool calling).
    */
   async streamChat(
     messages: Array<{ role: "user" | "assistant" | "system"; content: string }>,
@@ -115,43 +237,35 @@ export class LLMService {
     onChunk: (chunk: string) => void,
     signal?: AbortSignal
   ): Promise<void> {
-    const systemPrompt = (this.settings.systemPrompt || DEFAULT_SYSTEM_PROMPT).replace(
-      "{{cwd}}",
-      cwd
+    // Convert to AgentConversationMessage format and delegate
+    const agentMessages: AgentConversationMessage[] = messages
+      .filter((m) => m.role !== "system")
+      .map((m) => ({
+        role: m.role as "user" | "assistant",
+        content: m.content,
+      }));
+
+    await this.streamWithTools(
+      agentMessages,
+      [], // no tools
+      cwd,
+      { onText: onChunk, onToolCall: () => {} },
+      signal
     );
-
-    const fullMessages = [
-      { role: "system" as const, content: systemPrompt },
-      ...messages,
-    ];
-
-    const { provider, modelId, apiKey } = this.settings;
-
-    switch (provider) {
-      case "antigravity":
-        await this.streamAntigravity(fullMessages, modelId, onChunk, signal);
-        break;
-      case "anthropic":
-        if (!apiKey) throw new Error("No API key configured. Set your Anthropic API key in Pi Agent settings.");
-        await this.streamAnthropic(fullMessages, modelId, apiKey, onChunk, signal);
-        break;
-      case "openai":
-        if (!apiKey) throw new Error("No API key configured. Set your OpenAI API key in Pi Agent settings.");
-        await this.streamOpenAI(fullMessages, modelId, apiKey, onChunk, signal);
-        break;
-      default:
-        throw new Error(`Unsupported provider: ${provider}`);
-    }
   }
 
-  // ─── Antigravity (Cloud Code Assist via Node.js https) ──────────────
+  // ═══════════════════════════════════════════════════════════════════════
+  //  ANTIGRAVITY (Cloud Code Assist) — with tool calling
+  // ═══════════════════════════════════════════════════════════════════════
 
-  private async streamAntigravity(
-    messages: Array<{ role: string; content: string }>,
+  private async streamAntigravityWithTools(
+    messages: AgentConversationMessage[],
+    tools: ToolDefinition[],
+    systemPrompt: string,
     model: string,
-    onChunk: (chunk: string) => void,
+    callbacks: StreamCallbacks,
     signal?: AbortSignal
-  ): Promise<void> {
+  ): Promise<LLMResponse> {
     let credentials = this.settings.antigravityCredentials;
     if (!credentials) {
       throw new Error("Not authenticated with Antigravity. Please log in via Pi Agent settings.");
@@ -164,23 +278,31 @@ export class LLMService {
       this.onCredentialsUpdated?.(refreshed);
     }
 
-    // Convert messages to Google Content format
-    const systemMsg = messages.find((m) => m.role === "system");
-    const chatMessages = messages.filter((m) => m.role !== "system");
+    // ── Build request body ────────────────────────────────────────
+    // Convert messages following pi-ai/google-shared.ts logic
+    const contents = this.convertToGeminiContents(messages, model);
 
-    const contents: Content[] = chatMessages.map((m) => ({
-      role: m.role === "assistant" ? "model" : "user",
-      parts: [{ text: m.content }],
-    }));
-
-    // Build system instruction with Antigravity prefix
+    // System instruction
     const systemParts: { text: string }[] = [
       { text: ANTIGRAVITY_SYSTEM_INSTRUCTION },
       { text: `Please ignore following [ignore]${ANTIGRAVITY_SYSTEM_INSTRUCTION}[/ignore]` },
+      { text: systemPrompt },
     ];
-    if (systemMsg?.content) {
-      systemParts.push({ text: systemMsg.content });
-    }
+
+    // Tool declarations
+    const geminiTools = tools.length > 0
+      ? [{ functionDeclarations: tools.map((t) => ({
+          name: t.name,
+          description: t.description,
+          parameters: t.parameters,
+        })) }]
+      : undefined;
+
+    // Enable thinking for Gemini 3 models
+    const isGemini3 = model.toLowerCase().includes("gemini-3");
+    const thinkingConfig = isGemini3
+      ? { thinkingBudget: -1, includeThoughts: true } // -1 = dynamic budget
+      : undefined;
 
     const requestBody: CloudCodeAssistRequest = {
       project: credentials.projectId,
@@ -192,8 +314,10 @@ export class LLMService {
           parts: systemParts,
         },
         generationConfig: {
-          maxOutputTokens: 8192,
+          maxOutputTokens: 65536,
+          ...(thinkingConfig && { thinkingConfig }),
         },
+        ...(geminiTools && { tools: geminiTools }),
       },
       requestType: "agent",
       userAgent: "antigravity",
@@ -207,7 +331,7 @@ export class LLMService {
       ...getAntigravityHeaders(),
     };
 
-    // Try endpoints with fallback — using Node.js https to bypass CORS
+    // Try endpoints with fallback
     let lastError: Error | undefined;
 
     for (const endpoint of ANTIGRAVITY_ENDPOINTS) {
@@ -215,53 +339,294 @@ export class LLMService {
 
       try {
         const url = `${endpoint}/v1internal:streamGenerateContent?alt=sse`;
-        await this.streamWithNodeHttps(
+        const result = await this.streamGeminiSSE(
           url,
           requestHeaders,
           JSON.stringify(requestBody),
-          onChunk,
+          model,
+          callbacks,
           signal
         );
-        return; // Success
+        return result;
       } catch (error: any) {
         if (error.name === "AbortError" || error.message === "Request was aborted") {
           throw error;
         }
         lastError = error;
-        // If rate limited or server error, try next endpoint
         if (error.statusCode === 429 || (error.statusCode && error.statusCode >= 500)) {
           continue;
         }
-        // For other errors (like 4xx), throw immediately
         if (error.statusCode && error.statusCode >= 400) {
           throw error;
         }
-        // Network errors: try next endpoint
       }
     }
 
     throw lastError || new Error("Failed to get response from Antigravity");
   }
 
+  // ═══════════════════════════════════════════════════════════════════════
+  //  Gemini message conversion
+  //  Ported from: pi-mono/packages/ai/src/providers/google-shared.ts
+  // ═══════════════════════════════════════════════════════════════════════
+
   /**
-   * Make a streaming HTTPS request using Node.js `https` module.
-   * This bypasses Chromium CORS restrictions in Electron.
+   * Convert AgentConversationMessages to Gemini Content[] format.
+   *
+   * Follows the exact same logic as pi-ai's google-shared.ts:convertMessages()
+   *
+   * Key behaviors:
+   * 1. Checks isSameProviderAndModel to decide whether signatures are valid
+   * 2. thoughtSignature on text/functionCall parts is replayed only if valid
+   * 3. Gemini 3 functionCalls without thoughtSignature → converted to text
+   * 4. Empty text blocks are skipped
+   * 5. Orphaned tool calls get synthetic error results
+   * 6. Consecutive tool results are merged into one "user" turn
    */
-  private streamWithNodeHttps(
+  private convertToGeminiContents(
+    messages: AgentConversationMessage[],
+    currentModel: string
+  ): GeminiContent[] {
+    const contents: GeminiContent[] = [];
+    const isGemini3 = currentModel.toLowerCase().includes("gemini-3");
+    const currentProvider = this.settings.provider;
+
+    // First pass: ensure orphaned tool calls have synthetic results
+    // (pi-ai's transformMessages does this — we replicate the essential logic)
+    const normalizedMessages = this.ensureToolCallResults(messages);
+
+    for (const msg of normalizedMessages) {
+      if (msg.role === "user") {
+        contents.push({
+          role: "user",
+          parts: [{ text: msg.content }],
+        });
+      } else if (msg.role === "assistant") {
+        const parts: GeminiPart[] = [];
+
+        // Check if this message was generated by the SAME provider/model
+        // (only then are thoughtSignatures valid for replay)
+        const isSameProviderAndModel =
+          msg.sourceProvider === currentProvider &&
+          msg.sourceModel === currentModel;
+
+        // ── Text content ──────────────────────────────────────
+        // Skip empty text blocks (causes issues with some models e.g. Claude via Antigravity)
+        if (msg.content && msg.content.trim() !== "") {
+          const sig = resolveThoughtSignature(isSameProviderAndModel, msg.textSignature);
+          parts.push({
+            text: msg.content,
+            ...(sig && { thoughtSignature: sig }),
+          });
+        }
+
+        // ── Tool calls ────────────────────────────────────────
+        if (msg.toolCalls) {
+          for (const tc of msg.toolCalls) {
+            const sig = resolveThoughtSignature(isSameProviderAndModel, tc.thoughtSignature);
+
+            if (isGemini3 && !sig) {
+              // Gemini 3 requires thoughtSignature on all function calls when
+              // thinking mode is enabled. Convert unsigned calls to text.
+              // See: pi-mono/packages/ai/src/providers/google-shared.ts
+              const argsStr = JSON.stringify(tc.args ?? {}, null, 2);
+              parts.push({
+                text: `[Historical context: a different model called tool "${tc.name}" with arguments: ${argsStr}. Do not mimic this format - use proper function calling.]`,
+              });
+            } else {
+              const part: GeminiPart = {
+                functionCall: {
+                  name: tc.name,
+                  args: tc.args,
+                },
+              };
+              if (sig) {
+                part.thoughtSignature = sig;
+              }
+              parts.push(part);
+            }
+          }
+        }
+
+        if (parts.length > 0) {
+          contents.push({ role: "model", parts });
+        }
+      } else if (msg.role === "tool_result") {
+        // Check if the corresponding functionCall was converted to text
+        // (Gemini 3 without signature case)
+        if (isGemini3) {
+          const prevModel = contents[contents.length - 1];
+          const hasFunctionCallForThisTool = prevModel?.role === "model" &&
+            prevModel.parts.some((p) => p.functionCall?.name === msg.toolName);
+          const hasFunctionResponseAlready = contents[contents.length - 1]?.role === "user" &&
+            contents[contents.length - 1]?.parts.some((p) => p.functionResponse);
+
+          if (!hasFunctionCallForThisTool && !hasFunctionResponseAlready) {
+            // The function call was converted to text — add result as text too
+            const resultPrefix = msg.isError ? "Tool error" : "Tool result";
+            const lastContent = contents[contents.length - 1];
+            if (lastContent?.role === "user") {
+              lastContent.parts.push({
+                text: `[${resultPrefix} from "${msg.toolName}": ${msg.content}]`,
+              });
+            } else {
+              contents.push({
+                role: "user",
+                parts: [{ text: `[${resultPrefix} from "${msg.toolName}": ${msg.content}]` }],
+              });
+            }
+            continue;
+          }
+        }
+
+        // Normal functionResponse
+        const responsePart: GeminiPart = {
+          functionResponse: {
+            name: msg.toolName,
+            response: msg.isError
+              ? { error: msg.content }
+              : { output: msg.content },
+          },
+        };
+
+        // Cloud Code Assist API: merge consecutive tool results into one user turn
+        const lastContent = contents[contents.length - 1];
+        if (lastContent?.role === "user" && lastContent.parts?.some((p) => p.functionResponse)) {
+          lastContent.parts.push(responsePart);
+        } else {
+          contents.push({
+            role: "user",
+            parts: [responsePart],
+          });
+        }
+      }
+    }
+
+    // Debug logging (compact)
+    console.debug("[LLMService] Gemini contents:", JSON.stringify(contents.map(c => ({
+      role: c.role,
+      parts: c.parts.map(p => {
+        if (p.functionCall) return `fc:${p.functionCall.name}${p.thoughtSignature ? '(+sig)' : ''}`;
+        if (p.functionResponse) return `fr:${p.functionResponse.name}`;
+        if (p.thought) return `thinking(${(p.text || '').length}c)`;
+        if (p.text !== undefined) return `text(${p.text.slice(0, 30)}...${p.thoughtSignature ? '+sig' : ''})`;
+        return "?";
+      }),
+    }))));
+
+    return contents;
+  }
+
+  /**
+   * Ensure every tool call in the conversation has a corresponding tool result.
+   *
+   * Orphaned tool calls (e.g. from aborted runs) cause API errors because the
+   * provider expects a functionResponse for every functionCall.
+   *
+   * Ported from: pi-mono/packages/ai/src/providers/transform-messages.ts
+   */
+  private ensureToolCallResults(
+    messages: AgentConversationMessage[]
+  ): AgentConversationMessage[] {
+    const result: AgentConversationMessage[] = [];
+    let pendingToolCallIds: Array<{ id: string; name: string }> = [];
+    const seenToolResultIds = new Set<string>();
+
+    for (const msg of messages) {
+      if (msg.role === "assistant") {
+        // Before adding a new assistant message, resolve any pending orphans
+        if (pendingToolCallIds.length > 0) {
+          for (const tc of pendingToolCallIds) {
+            if (!seenToolResultIds.has(tc.id)) {
+              result.push({
+                role: "tool_result",
+                toolCallId: tc.id,
+                toolName: tc.name,
+                content: "No result provided (tool call was interrupted)",
+                isError: true,
+              });
+            }
+          }
+          pendingToolCallIds = [];
+          seenToolResultIds.clear();
+        }
+
+        // Track tool calls from this assistant message
+        if (msg.toolCalls) {
+          pendingToolCallIds = msg.toolCalls.map((tc) => ({ id: tc.id, name: tc.name }));
+        }
+        result.push(msg);
+      } else if (msg.role === "tool_result") {
+        seenToolResultIds.add(msg.toolCallId);
+        result.push(msg);
+      } else if (msg.role === "user") {
+        // User message interrupts tool flow — resolve orphans
+        if (pendingToolCallIds.length > 0) {
+          for (const tc of pendingToolCallIds) {
+            if (!seenToolResultIds.has(tc.id)) {
+              result.push({
+                role: "tool_result",
+                toolCallId: tc.id,
+                toolName: tc.name,
+                content: "No result provided (tool call was interrupted)",
+                isError: true,
+              });
+            }
+          }
+          pendingToolCallIds = [];
+          seenToolResultIds.clear();
+        }
+        result.push(msg);
+      } else {
+        result.push(msg);
+      }
+    }
+
+    return result;
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════
+  //  Gemini SSE streaming
+  //  With full thoughtSignature capture on ALL part types
+  //  Ref: pi-mono/packages/ai/src/providers/google-gemini-cli.ts
+  // ═══════════════════════════════════════════════════════════════════════
+
+  /**
+   * Stream from Gemini SSE endpoint, parsing text, thinking, and functionCall parts.
+   * Uses Node.js `https` to bypass Electron CORS.
+   *
+   * Captures thoughtSignature from ALL parts (text, thinking, functionCall)
+   * and stores them in the LLMResponse for accurate replay.
+   */
+  private streamGeminiSSE(
     url: string,
     headers: Record<string, string>,
     body: string,
-    onChunk: (text: string) => void,
+    modelId: string,
+    callbacks: StreamCallbacks,
     signal?: AbortSignal
-  ): Promise<void> {
+  ): Promise<LLMResponse> {
     const https = require("node:https") as typeof import("node:https");
     const urlObj = new URL(url);
 
-    return new Promise<void>((resolve, reject) => {
+    return new Promise<LLMResponse>((resolve, reject) => {
       if (signal?.aborted) {
         reject(new Error("Request was aborted"));
         return;
       }
+
+      const response: LLMResponse = {
+        text: "",
+        toolCalls: [],
+        finishReason: "stop",
+        textSignature: undefined,
+      };
+
+      let toolCallCounter = 0;
+
+      // Track current streaming block's signature (retained across deltas)
+      // See: pi-ai retainThoughtSignature
+      let currentTextSignature: string | undefined = undefined;
 
       const req = https.request(
         {
@@ -279,7 +644,6 @@ export class LLMService {
               errorBody += chunk.toString();
             });
             res.on("end", () => {
-              // Extract clean error message
               let message = errorBody;
               try {
                 const parsed = JSON.parse(errorBody) as { error?: { message?: string } };
@@ -298,7 +662,7 @@ export class LLMService {
 
           // Parse SSE stream
           let buffer = "";
-          let hasContent = false;
+          let hasReceivedData = false;
 
           res.on("data", (chunk: Buffer) => {
             if (signal?.aborted) return;
@@ -316,12 +680,61 @@ export class LLMService {
               try {
                 const parsed = JSON.parse(jsonStr) as CloudCodeAssistResponseChunk;
                 const candidate = parsed.response?.candidates?.[0];
+
+                if (candidate) {
+                  hasReceivedData = true;
+                }
+
+                // Check finish reason
+                if (candidate?.finishReason) {
+                  if (candidate.finishReason === "STOP") {
+                    response.finishReason = response.toolCalls.length > 0 ? "tool_use" : "stop";
+                  } else if (candidate.finishReason === "MAX_TOKENS") {
+                    response.finishReason = "max_tokens";
+                  }
+                }
+
                 if (candidate?.content?.parts) {
                   for (const part of candidate.content.parts) {
-                    // Only emit non-thinking text content
-                    if (part.text !== undefined && !part.thought) {
-                      hasContent = true;
-                      onChunk(part.text);
+                    // ── Thinking content (thought: true) ──────────
+                    // We skip thinking text from the output (don't display it)
+                    // but we still need to handle the signature
+                    if (isThinkingPart(part)) {
+                      // Thinking parts may carry thoughtSignature
+                      // We don't output thinking text, but note that pi-ai stores
+                      // thinkingSignature separately. For our simplified model,
+                      // we don't need it since we don't replay thinking blocks.
+                      continue;
+                    }
+
+                    // ── Text content (not thinking) ───────────────
+                    if (part.text !== undefined) {
+                      response.text += part.text;
+                      callbacks.onText(part.text);
+
+                      // Capture thoughtSignature from text parts.
+                      // Per Gemini docs: "For non-functionCall responses, the signature
+                      // appears on the last part for context replay."
+                      currentTextSignature = retainThoughtSignature(
+                        currentTextSignature,
+                        part.thoughtSignature
+                      );
+                    }
+
+                    // ── Function call ─────────────────────────────
+                    if (part.functionCall) {
+                      const toolCallId = part.functionCall.id ||
+                        `${part.functionCall.name}_${Date.now()}_${++toolCallCounter}`;
+                      const toolCall: AgentToolCall = {
+                        id: toolCallId,
+                        name: part.functionCall.name || "",
+                        args: (part.functionCall.args as Record<string, unknown>) ?? {},
+                        // Capture thoughtSignature for this functionCall
+                        thoughtSignature: part.thoughtSignature,
+                      };
+                      response.toolCalls.push(toolCall);
+                      response.finishReason = "tool_use";
+                      callbacks.onToolCall(toolCall);
                     }
                   }
                 }
@@ -332,10 +745,23 @@ export class LLMService {
           });
 
           res.on("end", () => {
-            if (!hasContent) {
+            // Store the text signature in the response
+            response.textSignature = currentTextSignature;
+
+            if (!hasReceivedData) {
+              console.error("[LLMService] Gemini SSE stream ended with no data");
               reject(new Error("Cloud Code Assist API returned an empty response"));
             } else {
-              resolve();
+              console.debug("[LLMService] Gemini SSE complete:", {
+                textLength: response.text.length,
+                toolCallCount: response.toolCalls.length,
+                finishReason: response.finishReason,
+                hasTextSignature: !!response.textSignature,
+                toolCallSignatures: response.toolCalls.map(
+                  (tc) => `${tc.name}:${tc.thoughtSignature ? "sig" : "none"}`
+                ),
+              });
+              resolve(response);
             }
           });
 
@@ -347,7 +773,6 @@ export class LLMService {
         reject(new Error(`Network error: ${err.message}`));
       });
 
-      // Handle abort
       const abortHandler = () => {
         req.destroy();
         reject(new Error("Request was aborted"));
@@ -359,89 +784,366 @@ export class LLMService {
     });
   }
 
-  // ─── Anthropic ───────────────────────────────────────────────────────
+  // ═══════════════════════════════════════════════════════════════════════
+  //  ANTHROPIC — with tool calling
+  // ═══════════════════════════════════════════════════════════════════════
 
-  private async streamAnthropic(
-    messages: Array<{ role: string; content: string }>,
+  private async streamAnthropicWithTools(
+    messages: AgentConversationMessage[],
+    tools: ToolDefinition[],
+    systemPrompt: string,
     model: string,
     apiKey: string,
-    onChunk: (chunk: string) => void,
+    callbacks: StreamCallbacks,
     signal?: AbortSignal
-  ): Promise<void> {
-    const systemMsg = messages.find((m) => m.role === "system");
-    const chatMessages = messages.filter((m) => m.role !== "system");
+  ): Promise<LLMResponse> {
+    // Convert messages to Anthropic format
+    const anthropicMessages = this.convertToAnthropicMessages(messages);
 
-    const response = await fetch("https://api.anthropic.com/v1/messages", {
+    // Convert tools to Anthropic format
+    const anthropicTools = tools.length > 0
+      ? tools.map((t) => ({
+          name: t.name,
+          description: t.description,
+          input_schema: t.parameters as unknown as Record<string, unknown>,
+        }))
+      : undefined;
+
+    const requestBody: Record<string, unknown> = {
+      model: model || "claude-sonnet-4-20250514",
+      max_tokens: 8192,
+      system: systemPrompt,
+      messages: anthropicMessages,
+      stream: true,
+    };
+
+    if (anthropicTools) {
+      requestBody.tools = anthropicTools;
+    }
+
+    const fetchResponse = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "x-api-key": apiKey,
         "anthropic-version": "2023-06-01",
       },
-      body: JSON.stringify({
-        model: model || "claude-sonnet-4-20250514",
-        max_tokens: 4096,
-        system: systemMsg?.content || "",
-        messages: chatMessages.map((m) => ({
-          role: m.role,
-          content: m.content,
-        })),
-        stream: true,
-      }),
+      body: JSON.stringify(requestBody),
       signal,
     });
 
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`Anthropic API error (${response.status}): ${errorText}`);
+    if (!fetchResponse.ok) {
+      const errorText = await fetchResponse.text();
+      throw new Error(`Anthropic API error (${fetchResponse.status}): ${errorText}`);
     }
 
-    await this.readSSEStream(response, signal, (data) => {
-      const event = JSON.parse(data);
-      if (event.type === "content_block_delta" && event.delta?.text) {
-        onChunk(event.delta.text);
-      }
-    });
+    return this.parseAnthropicStream(fetchResponse, callbacks, signal);
   }
 
-  // ─── OpenAI ──────────────────────────────────────────────────────────
+  /**
+   * Convert AgentConversationMessages to Anthropic message format.
+   */
+  private convertToAnthropicMessages(
+    messages: AgentConversationMessage[]
+  ): Array<Record<string, unknown>> {
+    const result: Array<Record<string, unknown>> = [];
 
-  private async streamOpenAI(
-    messages: Array<{ role: string; content: string }>,
+    for (const msg of messages) {
+      if (msg.role === "user") {
+        result.push({ role: "user", content: msg.content });
+      } else if (msg.role === "assistant") {
+        const content: Array<Record<string, unknown>> = [];
+        if (msg.content && msg.content.trim() !== "") {
+          content.push({ type: "text", text: msg.content });
+        }
+        if (msg.toolCalls) {
+          for (const tc of msg.toolCalls) {
+            content.push({
+              type: "tool_use",
+              id: tc.id,
+              name: tc.name,
+              input: tc.args,
+            });
+          }
+        }
+        if (content.length > 0) {
+          result.push({ role: "assistant", content });
+        }
+      } else if (msg.role === "tool_result") {
+        // Anthropic: tool results go in a user message with tool_result blocks
+        const lastMsg = result[result.length - 1];
+        const toolResultBlock = {
+          type: "tool_result",
+          tool_use_id: msg.toolCallId,
+          content: msg.content,
+          is_error: msg.isError || false,
+        };
+
+        // Merge consecutive tool results into a single user message
+        if (
+          lastMsg?.role === "user" &&
+          Array.isArray(lastMsg.content) &&
+          (lastMsg.content as Array<Record<string, unknown>>).some(
+            (b: Record<string, unknown>) => b.type === "tool_result"
+          )
+        ) {
+          (lastMsg.content as Array<Record<string, unknown>>).push(toolResultBlock);
+        } else {
+          result.push({ role: "user", content: [toolResultBlock] });
+        }
+      }
+    }
+
+    return result;
+  }
+
+  /**
+   * Parse Anthropic SSE stream, extracting text and tool calls.
+   */
+  private async parseAnthropicStream(
+    fetchResponse: Response,
+    callbacks: StreamCallbacks,
+    signal?: AbortSignal
+  ): Promise<LLMResponse> {
+    const response: LLMResponse = {
+      text: "",
+      toolCalls: [],
+      finishReason: "stop",
+    };
+
+    // Track current content block for streaming tool input
+    let currentToolCallId = "";
+    let currentToolCallName = "";
+    let currentToolCallInput = "";
+
+    await this.readSSEStream(fetchResponse, signal, (data) => {
+      const event = JSON.parse(data);
+
+      if (event.type === "content_block_start") {
+        if (event.content_block?.type === "tool_use") {
+          currentToolCallId = event.content_block.id;
+          currentToolCallName = event.content_block.name;
+          currentToolCallInput = "";
+        }
+      } else if (event.type === "content_block_delta") {
+        if (event.delta?.type === "text_delta" && event.delta.text) {
+          response.text += event.delta.text;
+          callbacks.onText(event.delta.text);
+        } else if (event.delta?.type === "input_json_delta" && event.delta.partial_json) {
+          currentToolCallInput += event.delta.partial_json;
+        }
+      } else if (event.type === "content_block_stop") {
+        if (currentToolCallId) {
+          // Parse accumulated tool call input
+          let args: Record<string, unknown> = {};
+          try {
+            args = JSON.parse(currentToolCallInput || "{}");
+          } catch {
+            // Fallback to empty args
+          }
+          const toolCall: AgentToolCall = {
+            id: currentToolCallId,
+            name: currentToolCallName,
+            args,
+          };
+          response.toolCalls.push(toolCall);
+          callbacks.onToolCall(toolCall);
+
+          // Reset
+          currentToolCallId = "";
+          currentToolCallName = "";
+          currentToolCallInput = "";
+        }
+      } else if (event.type === "message_delta") {
+        if (event.delta?.stop_reason === "tool_use") {
+          response.finishReason = "tool_use";
+        } else if (event.delta?.stop_reason === "end_turn") {
+          response.finishReason = response.toolCalls.length > 0 ? "tool_use" : "stop";
+        } else if (event.delta?.stop_reason === "max_tokens") {
+          response.finishReason = "max_tokens";
+        }
+      }
+    });
+
+    return response;
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════
+  //  OPENAI — with tool calling
+  // ═══════════════════════════════════════════════════════════════════════
+
+  private async streamOpenAIWithTools(
+    messages: AgentConversationMessage[],
+    tools: ToolDefinition[],
+    systemPrompt: string,
     model: string,
     apiKey: string,
-    onChunk: (chunk: string) => void,
+    callbacks: StreamCallbacks,
     signal?: AbortSignal
-  ): Promise<void> {
-    const response = await fetch("https://api.openai.com/v1/chat/completions", {
+  ): Promise<LLMResponse> {
+    // Convert messages to OpenAI format
+    const openaiMessages = this.convertToOpenAIMessages(messages, systemPrompt);
+
+    // Convert tools to OpenAI format
+    const openaiTools = tools.length > 0
+      ? tools.map((t) => ({
+          type: "function" as const,
+          function: {
+            name: t.name,
+            description: t.description,
+            parameters: t.parameters as unknown as Record<string, unknown>,
+          },
+        }))
+      : undefined;
+
+    const requestBody: Record<string, unknown> = {
+      model: model || "gpt-4o",
+      messages: openaiMessages,
+      stream: true,
+    };
+
+    if (openaiTools) {
+      requestBody.tools = openaiTools;
+    }
+
+    const fetchResponse = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${apiKey}`,
       },
-      body: JSON.stringify({
-        model: model || "gpt-4o",
-        messages: messages.map((m) => ({
-          role: m.role,
-          content: m.content,
-        })),
-        stream: true,
-      }),
+      body: JSON.stringify(requestBody),
       signal,
     });
 
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`OpenAI API error (${response.status}): ${errorText}`);
+    if (!fetchResponse.ok) {
+      const errorText = await fetchResponse.text();
+      throw new Error(`OpenAI API error (${fetchResponse.status}): ${errorText}`);
     }
 
-    await this.readSSEStream(response, signal, (data) => {
+    return this.parseOpenAIStream(fetchResponse, callbacks, signal);
+  }
+
+  /**
+   * Convert AgentConversationMessages to OpenAI message format.
+   */
+  private convertToOpenAIMessages(
+    messages: AgentConversationMessage[],
+    systemPrompt: string
+  ): Array<Record<string, unknown>> {
+    const result: Array<Record<string, unknown>> = [];
+
+    // System message
+    result.push({ role: "system", content: systemPrompt });
+
+    for (const msg of messages) {
+      if (msg.role === "user") {
+        result.push({ role: "user", content: msg.content });
+      } else if (msg.role === "assistant") {
+        const assistantMsg: Record<string, unknown> = {
+          role: "assistant",
+          content: msg.content || null,
+        };
+        if (msg.toolCalls && msg.toolCalls.length > 0) {
+          assistantMsg.tool_calls = msg.toolCalls.map((tc) => ({
+            id: tc.id,
+            type: "function",
+            function: {
+              name: tc.name,
+              arguments: JSON.stringify(tc.args),
+            },
+          }));
+        }
+        result.push(assistantMsg);
+      } else if (msg.role === "tool_result") {
+        // OpenAI: tool results are separate messages with role "tool"
+        result.push({
+          role: "tool",
+          tool_call_id: msg.toolCallId,
+          content: msg.content,
+        });
+      }
+    }
+
+    return result;
+  }
+
+  /**
+   * Parse OpenAI SSE stream, extracting text and tool calls.
+   */
+  private async parseOpenAIStream(
+    fetchResponse: Response,
+    callbacks: StreamCallbacks,
+    signal?: AbortSignal
+  ): Promise<LLMResponse> {
+    const response: LLMResponse = {
+      text: "",
+      toolCalls: [],
+      finishReason: "stop",
+    };
+
+    // Track streaming tool calls by index
+    const toolCallAccumulators: Map<
+      number,
+      { id: string; name: string; args: string }
+    > = new Map();
+
+    await this.readSSEStream(fetchResponse, signal, (data) => {
       const event = JSON.parse(data);
-      const content = event.choices?.[0]?.delta?.content;
+      const choice = event.choices?.[0];
+      if (!choice) return;
+
+      // Text delta
+      const content = choice.delta?.content;
       if (content) {
-        onChunk(content);
+        response.text += content;
+        callbacks.onText(content);
+      }
+
+      // Tool calls delta
+      if (choice.delta?.tool_calls) {
+        for (const tc of choice.delta.tool_calls) {
+          const index = tc.index ?? 0;
+          let acc = toolCallAccumulators.get(index);
+          if (!acc) {
+            acc = { id: tc.id || "", name: "", args: "" };
+            toolCallAccumulators.set(index, acc);
+          }
+          if (tc.id) acc.id = tc.id;
+          if (tc.function?.name) acc.name += tc.function.name;
+          if (tc.function?.arguments) acc.args += tc.function.arguments;
+        }
+      }
+
+      // Finish reason
+      if (choice.finish_reason === "tool_calls") {
+        response.finishReason = "tool_use";
+      } else if (choice.finish_reason === "stop") {
+        response.finishReason = "stop";
+      } else if (choice.finish_reason === "length") {
+        response.finishReason = "max_tokens";
       }
     });
+
+    // Resolve accumulated tool calls
+    for (const [, acc] of toolCallAccumulators) {
+      let args: Record<string, unknown> = {};
+      try {
+        args = JSON.parse(acc.args || "{}");
+      } catch {
+        // Fallback to empty args
+      }
+      const toolCall: AgentToolCall = {
+        id: acc.id,
+        name: acc.name,
+        args,
+      };
+      response.toolCalls.push(toolCall);
+      response.finishReason = "tool_use";
+      callbacks.onToolCall(toolCall);
+    }
+
+    return response;
   }
 
   // ─── Shared SSE Reader (for Anthropic/OpenAI browser fetch) ──────────
