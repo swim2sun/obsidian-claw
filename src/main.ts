@@ -387,11 +387,26 @@ export default class PiAgentPlugin extends Plugin {
   async loadSettings() {
     this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
 
+    let needsSave = false;
+
     // Migrate old boolean bashConfirmation to new BashConfirmMode
     if (typeof this.settings.bashConfirmation === "boolean") {
       this.settings.bashConfirmation = (this.settings.bashConfirmation as unknown as boolean)
         ? "always"
         : "off";
+      needsSave = true;
+    }
+
+    // Migrate: ensure new tools are in enabledTools if missing
+    const requiredTools = ["vault_search", "vault_info"];
+    for (const tool of requiredTools) {
+      if (!this.settings.enabledTools.includes(tool)) {
+        this.settings.enabledTools.push(tool);
+        needsSave = true;
+      }
+    }
+
+    if (needsSave) {
       await this.saveData(this.settings);
     }
   }
