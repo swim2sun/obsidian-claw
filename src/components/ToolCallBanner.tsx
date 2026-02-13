@@ -210,8 +210,12 @@ interface SingleToolCallProps {
   toolCall: ToolCallInfo;
 }
 
+/** Max visible diff lines before folding */
+const MAX_INLINE_DIFF_LINES = 4;
+
 const SingleToolCall: React.FC<SingleToolCallProps> = memo(({ toolCall }) => {
   const [isExpanded, setIsExpanded] = useState(false);
+  const [isDiffExpanded, setIsDiffExpanded] = useState(false);
   const outputRef = useRef<HTMLPreElement>(null);
   const status = getStatusStyle(toolCall);
   const argsDisplay = formatArgs(toolCall.toolName, toolCall.args);
@@ -226,6 +230,19 @@ const SingleToolCall: React.FC<SingleToolCallProps> = memo(({ toolCall }) => {
       outputRef.current.scrollTop = outputRef.current.scrollHeight;
     }
   }, [toolCall.result, isExpanded, toolCall.isExecuting]);
+
+  // Determine if this is an edit with diff that should be shown inline
+  const isEditWithDiff =
+    toolCall.toolName === "edit" &&
+    !toolCall.isExecuting &&
+    toolCall.result &&
+    hasDiffContent(toolCall.result);
+
+  const diffLines = isEditWithDiff ? getDiffChangeLines(toolCall.result!) : [];
+  const hasMoreLines = diffLines.length > MAX_INLINE_DIFF_LINES;
+  const visibleDiffLines = isDiffExpanded
+    ? diffLines
+    : diffLines.slice(0, MAX_INLINE_DIFF_LINES);
 
   return (
     <div className={`pi-tool-call ${toolCall.error ? "pi-tool-call-error" : ""}`}>
@@ -260,6 +277,48 @@ const SingleToolCall: React.FC<SingleToolCallProps> = memo(({ toolCall }) => {
         </span>
       </button>
 
+      {/* Inline diff preview for edit operations (always visible when done) */}
+      {isEditWithDiff && diffLines.length > 0 && (
+        <div className="pi-tool-call-inline-diff">
+          <pre className="pi-tool-call-diff pi-tool-call-inline-diff-content">
+            {visibleDiffLines.map((line, i) => (
+              <span
+                key={i}
+                className={
+                  line.startsWith("-") ? "pi-diff-removed" :
+                  line.startsWith("+") ? "pi-diff-added" : ""
+                }
+              >
+                {line}
+                {i < visibleDiffLines.length - 1 ? "\n" : ""}
+              </span>
+            ))}
+          </pre>
+          {hasMoreLines && !isDiffExpanded && (
+            <button
+              className="pi-tool-call-diff-toggle"
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsDiffExpanded(true);
+              }}
+            >
+              Show {diffLines.length - MAX_INLINE_DIFF_LINES} more lines
+            </button>
+          )}
+          {isDiffExpanded && hasMoreLines && (
+            <button
+              className="pi-tool-call-diff-toggle"
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsDiffExpanded(false);
+              }}
+            >
+              Show less
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Expanded content */}
       {isExpanded && (
         <div className="pi-tool-call-body">
@@ -280,22 +339,25 @@ const SingleToolCall: React.FC<SingleToolCallProps> = memo(({ toolCall }) => {
             </div>
           )}
 
-          {/* Output / Result */}
-          {(toolCall.result || toolCall.isExecuting) && (
+          {/* Output / Result (skip inline diff for edit since we show it above) */}
+          {(toolCall.result || toolCall.isExecuting) && !isEditWithDiff && (
             <div className="pi-tool-call-section">
               <div className="pi-tool-call-section-label">
                 {toolCall.isExecuting ? "Output (streaming)" : "Result"}
               </div>
-              {/* Diff-aware rendering for edit tool results */}
-              {!toolCall.isExecuting && toolCall.toolName === "edit" && toolCall.result && hasDiffContent(toolCall.result) ? (
-                <pre ref={outputRef} className="pi-tool-call-output pi-tool-call-diff">
-                  {renderDiffContent(toolCall.result)}
-                </pre>
-              ) : (
-                <pre ref={outputRef} className="pi-tool-call-output">
-                  {toolCall.result || "(waiting...)"}
-                </pre>
-              )}
+              <pre ref={outputRef} className="pi-tool-call-output">
+                {toolCall.result || "(waiting...)"}
+              </pre>
+            </div>
+          )}
+
+          {/* For edits, show the full raw result in expanded view */}
+          {isExpanded && isEditWithDiff && (
+            <div className="pi-tool-call-section">
+              <div className="pi-tool-call-section-label">Full Diff</div>
+              <pre ref={outputRef} className="pi-tool-call-output pi-tool-call-diff">
+                {renderDiffContent(toolCall.result!)}
+              </pre>
             </div>
           )}
 
@@ -323,6 +385,19 @@ SingleToolCall.displayName = "SingleToolCall";
 /** Check if the result text contains diff content */
 function hasDiffContent(text: string): boolean {
   return text.includes("--- a/") && text.includes("+++ b/");
+}
+
+/** Extract only the actual changed lines (+/-) from a diff, for inline preview */
+function getDiffChangeLines(text: string): string[] {
+  return text
+    .split("\n")
+    .filter((line) => {
+      // Keep only actual change lines (not headers/hunk markers)
+      if (line.startsWith("---") || line.startsWith("+++")) return false;
+      if (line.startsWith("@@")) return false;
+      if (line.startsWith("-") || line.startsWith("+")) return true;
+      return false;
+    });
 }
 
 /** Render diff content with line-level coloring using React elements */

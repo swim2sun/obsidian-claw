@@ -103,6 +103,34 @@ interface HintItem {
   insertText: string;
 }
 
+// ─── Helpers ──────────────────────────────────────────────────────────────
+
+/** Shorten model name for compact display in footer */
+function getShortModelName(modelId: string): string {
+  // Map common long names to shorter versions
+  const shortNames: Record<string, string> = {
+    "gemini-2.5-pro": "Gemini 2.5 Pro",
+    "gemini-2.5-flash": "Gemini 2.5 Flash",
+    "gemini-2.0-flash": "Gemini 2.0 Flash",
+    "gemini-3-flash": "Gemini 3 Flash",
+    "gemini-3-pro": "Gemini 3 Pro",
+    "claude-sonnet-4": "Claude Sonnet 4",
+    "claude-opus-4": "Claude Opus 4",
+    "claude-sonnet-4-5": "Claude 4.5 Sonnet",
+    "claude-opus-4-5": "Claude 4.5 Opus",
+    "claude-3-5-sonnet": "Claude 3.5 Sonnet",
+    "claude-3-5-haiku": "Claude 3.5 Haiku",
+    "claude-haiku-4-5": "Claude 4.5 Haiku",
+    "gpt-4o": "GPT-4o",
+    "gpt-4-turbo": "GPT-4 Turbo",
+    "gpt-4.1": "GPT-4.1",
+    "gpt-4.1-mini": "GPT-4.1 Mini",
+    "o3": "o3",
+    "o3-mini": "o3-mini",
+  };
+  return shortNames[modelId] || modelId;
+}
+
 // ─── Component ────────────────────────────────────────────────────────────
 
 interface ChatInputProps {
@@ -113,6 +141,7 @@ interface ChatInputProps {
   app: App;
   skills?: Skill[];
   onModelChange?: (modelId: string) => void;
+  contextPercent?: number;
 }
 
 export const ChatInput: React.FC<ChatInputProps> = ({
@@ -123,6 +152,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   app,
   skills = [],
   onModelChange,
+  contextPercent = 0,
 }) => {
   const [input, setInput] = useState("");
   const [showHints, setShowHints] = useState(false);
@@ -651,11 +681,11 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           disabled={isLoading}
         />
 
-        {/* Bottom bar: model selector + actions + send */}
+        {/* Bottom bar: model selector + context + actions + send */}
         <div className="pi-agent-input-footer">
-          {/* Left side: model selector + image button */}
+          {/* Left side: model selector + image button + context */}
           <div className="pi-agent-input-footer-left">
-            {/* Model selector */}
+            {/* Model selector — subtle text style */}
             {onModelChange && (
               <div className="pi-agent-footer-model-wrap" ref={modelPickerRef}>
                 <button
@@ -663,7 +693,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   onClick={() => setShowModelPicker(!showModelPicker)}
                   title={`${settings.modelId} — Click to switch`}
                 >
-                  <span>{settings.modelId || "Model"}</span>
+                  <span>{getShortModelName(settings.modelId)}</span>
                   <ChevronDownIcon />
                 </button>
               </div>
@@ -679,33 +709,51 @@ export const ChatInput: React.FC<ChatInputProps> = ({
               <ImageIcon />
             </button>
 
-            {/* Keyboard hint */}
-            <span className="pi-agent-input-hint-text">
-              Enter ↵ send
-            </span>
+            {/* Context percentage indicator */}
+            {contextPercent > 0 && (
+              <div
+                className={`pi-agent-context-indicator ${
+                  contextPercent >= 80 ? "warning" : contextPercent >= 60 ? "moderate" : ""
+                }`}
+                title={`Context window usage: ${contextPercent}%`}
+              >
+                <div className="pi-agent-context-bar">
+                  <div
+                    className="pi-agent-context-bar-fill"
+                    style={{ width: `${contextPercent}%` }}
+                  />
+                </div>
+                <span className="pi-agent-context-text">{contextPercent}%</span>
+              </div>
+            )}
           </div>
 
-          {/* Right side: send/stop */}
-          {isLoading ? (
-            <button
-              onClick={onStop}
-              className="pi-agent-send-btn stop"
-              title="Stop generation"
-              aria-label="Stop generation"
-            >
-              <StopIcon />
-            </button>
-          ) : (
-            <button
-              onClick={handleSend}
-              disabled={!input.trim() && attachedImages.length === 0}
-              className="pi-agent-send-btn"
-              title="Send message (Enter)"
-              aria-label="Send message"
-            >
-              <SendIcon />
-            </button>
-          )}
+          {/* Right side: hint + send/stop */}
+          <div className="pi-agent-input-footer-right">
+            <span className="pi-agent-input-hint-text">
+              Enter ↵
+            </span>
+            {isLoading ? (
+              <button
+                onClick={onStop}
+                className="pi-agent-send-btn stop"
+                title="Stop generation"
+                aria-label="Stop generation"
+              >
+                <StopIcon />
+              </button>
+            ) : (
+              <button
+                onClick={handleSend}
+                disabled={!input.trim() && attachedImages.length === 0}
+                className="pi-agent-send-btn"
+                title="Send message (Enter)"
+                aria-label="Send message"
+              >
+                <SendIcon />
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

@@ -17,6 +17,10 @@ import { ChatMessages } from "@/components/ChatMessages";
 import { ChatControls } from "@/components/ChatControls";
 import { AgentService, type AgentResult } from "@/services/AgentService";
 import { SessionStore, type ChatSession, type SessionSummary } from "@/services/SessionStore";
+import {
+  estimateConversationTokens,
+  getContextWindow,
+} from "@/services/CompactionService";
 import type {
   AgentConversationMessage,
   AgentEvent,
@@ -546,6 +550,16 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
     [messages, isLoading]
   );
 
+  // ─── Context Usage ──────────────────────────────────────────────────
+
+  const contextPercent = useMemo(() => {
+    const conversation = conversationRef.current;
+    if (conversation.length === 0) return 0;
+    const usedTokens = estimateConversationTokens(conversation);
+    const windowSize = getContextWindow(plugin.settings.modelId);
+    return Math.min(Math.round((usedTokens / windowSize) * 100), 100);
+  }, [messages, plugin.settings.modelId]); // Re-calculate when messages change
+
   // ─── Render ─────────────────────────────────────────────────────────
 
   const streamingToolCalls =
@@ -582,6 +596,7 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
         app={app}
         skills={skills}
         onModelChange={handleModelChange}
+        contextPercent={contextPercent}
       />
     </div>
   );
