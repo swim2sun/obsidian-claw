@@ -15,13 +15,10 @@ import initSqlJs, { type Database } from "sql.js";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { App, Notice } from "obsidian";
-import { PLUGIN_ID } from "@/constants";
+import { PLUGIN_ID, CLAW_DATA_DIR } from "@/constants";
 
 /** Current schema version — increment when adding migrations */
 const SCHEMA_VERSION = 1;
-
-/** Directory inside vault for Claw data */
-const CLAW_DATA_DIR = ".claw";
 
 /** Database filename */
 const DB_FILENAME = "claw.db";

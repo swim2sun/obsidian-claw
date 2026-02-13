@@ -461,14 +461,30 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
     const handleExportEvent = () => {
       handleExportChat();
     };
+    // Handle trigger results: create a new session with the result as an assistant message
+    const handleTriggerResult = (data: { triggerName: string; result: string }) => {
+      handleNewChat();
+      // Small delay to ensure the new chat state is set
+      setTimeout(() => {
+        const triggerMsg: ChatMessage = {
+          id: `trigger-${Date.now()}`,
+          sender: AI_SENDER,
+          content: `**[Trigger: ${data.triggerName}]**\n\n${data.result}`,
+          timestamp: Date.now(),
+        };
+        setMessages([triggerMsg]);
+      }, 100);
+    };
 
     const ref1 = (app.workspace as any).on("claw:send-text", handleSendText);
     const ref2 = (app.workspace as any).on("claw:new-chat", handleNewChatEvent);
     const ref3 = (app.workspace as any).on("claw:export-chat", handleExportEvent);
+    const ref4 = (app.workspace as any).on("claw:trigger-result", handleTriggerResult);
     return () => {
       app.workspace.offref(ref1);
       app.workspace.offref(ref2);
       app.workspace.offref(ref3);
+      app.workspace.offref(ref4);
     };
   }, [app, handleNewChat, handleExportChat]);
 

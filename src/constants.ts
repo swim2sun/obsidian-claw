@@ -1,6 +1,7 @@
 export const CHAT_VIEWTYPE = "claw-chat-view";
 export const PLUGIN_ID = "claw";
 export const PLUGIN_NAME = "Claw";
+export const CLAW_DATA_DIR = ".claw";
 
 export const USER_SENDER = "user";
 export const AI_SENDER = "assistant";

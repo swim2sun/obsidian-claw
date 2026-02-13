@@ -1,8 +1,9 @@
-import { App, Notice, Platform, PluginSettingTab, Setting } from "obsidian";
+import { App, Modal, Notice, Platform, PluginSettingTab, Setting } from "obsidian";
 import type ClawPlugin from "@/main";
 import { loginAntigravity } from "@/services/AntigravityOAuth";
 import { PROVIDER_MODELS, DEFAULT_MODELS } from "@/constants";
 import { createSkillTemplate, SKILLS_DIR } from "@/skills/SkillsLoader";
+import { EVENT_TYPE_LABELS, type Trigger, type TriggerEvent, type TriggerAction } from "@/triggers/types";
 
 export class ClawSettingTab extends PluginSettingTab {
   plugin: ClawPlugin;
@@ -245,6 +246,9 @@ export class ClawSettingTab extends PluginSettingTab {
 
     // --- Skills Section ---
     this.displaySkillsSettings(containerEl);
+
+    // --- Triggers Section ---
+    this.displayTriggersSettings(containerEl);
   }
 
   // ─── Skills Settings ─────────────────────────────────────────────────
@@ -490,6 +494,74 @@ export class ClawSettingTab extends PluginSettingTab {
     }
   }
 
+  // ─── Triggers Settings ───────────────────────────────────────────────
+
+  private displayTriggersSettings(containerEl: HTMLElement): void {
+    containerEl.createEl("h2", { text: "Triggers (Automation)" });
+
+    const store = this.plugin.triggerService?.getStore();
+    const triggers = store?.getAll() ?? [];
+
+    const desc = containerEl.createEl("div", { cls: "setting-item-description" });
+    desc.style.marginBottom = "12px";
+    desc.textContent = "Triggers automatically execute Skills or prompts when specific events occur (e.g., vault opens, file created, on schedule).";
+
+    // List existing triggers
+    if (triggers.length > 0) {
+      for (const trigger of triggers) {
+        const eventLabel = EVENT_TYPE_LABELS[trigger.event.type] || trigger.event.type;
+        let actionLabel = "";
+        if (trigger.action.type === "run-skill") {
+          actionLabel = `Skill: ${trigger.action.skillName}`;
+        } else {
+          actionLabel = `Prompt: ${trigger.action.prompt.slice(0, 50)}...`;
+        }
+
+        new Setting(containerEl)
+          .setName(trigger.name)
+          .setDesc(`${eventLabel} → ${actionLabel} • Ran ${trigger.runCount} time(s)`)
+          .addToggle((toggle) =>
+            toggle.setValue(trigger.enabled).onChange(async (value) => {
+              await this.plugin.triggerService?.updateTrigger(trigger.id, { enabled: value });
+            })
+          )
+          .addExtraButton((btn) =>
+            btn
+              .setIcon("play")
+              .setTooltip("Run now")
+              .onClick(async () => {
+                await this.plugin.triggerService?.runTriggerNow(trigger.id);
+              })
+          )
+          .addExtraButton((btn) =>
+            btn
+              .setIcon("trash-2")
+              .setTooltip("Delete trigger")
+              .onClick(async () => {
+                await this.plugin.triggerService?.deleteTrigger(trigger.id);
+                this.display();
+              })
+          );
+      }
+    } else {
+      const emptyMsg = containerEl.createEl("div");
+      emptyMsg.style.color = "var(--text-muted)";
+      emptyMsg.style.marginBottom = "12px";
+      emptyMsg.textContent = "No triggers configured yet.";
+    }
+
+    // Create new trigger button
+    new Setting(containerEl)
+      .addButton((btn) =>
+        btn
+          .setButtonText("Create Trigger")
+          .setCta()
+          .onClick(() => {
+            new CreateTriggerModal(this.app, this.plugin, () => this.display()).open();
+          })
+      );
+  }
+
   // ─── API Key Settings (Anthropic / OpenAI) ───────────────────────────
 
   private displayApiKeySettings(containerEl: HTMLElement): void {
@@ -506,5 +578,226 @@ export class ClawSettingTab extends PluginSettingTab {
           });
         text.inputEl.type = "password";
       });
+  }
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// CreateTriggerModal — form to create a new trigger
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+class CreateTriggerModal extends Modal {
+  private plugin: ClawPlugin;
+  private onCreated: () => void;
+
+  // Form state
+  private name = "";
+  private eventType: TriggerEvent["type"] = "on-vault-open";
+  private eventPattern = "";
+  private eventMinutes = 30;
+  private eventCron = "0 9 * * *";
+  private actionType: TriggerAction["type"] = "run-prompt";
+  private actionSkillName = "";
+  private actionPrompt = "";
+
+  constructor(app: App, plugin: ClawPlugin, onCreated: () => void) {
+    super(app);
+    this.plugin = plugin;
+    this.onCreated = onCreated;
+  }
+
+  onOpen(): void {
+    const { contentEl } = this;
+    contentEl.empty();
+    contentEl.createEl("h2", { text: "Create Trigger" });
+
+    // Name
+    new Setting(contentEl)
+      .setName("Name")
+      .addText((text) =>
+        text.setPlaceholder("Morning daily review").onChange((v) => { this.name = v; })
+      );
+
+    // Event type
+    new Setting(contentEl)
+      .setName("Event")
+      .setDesc("When should this trigger fire?")
+      .addDropdown((dd) => {
+        for (const [key, label] of Object.entries(EVENT_TYPE_LABELS)) {
+          dd.addOption(key, label);
+        }
+        dd.setValue(this.eventType);
+        dd.onChange((v) => {
+          this.eventType = v as TriggerEvent["type"];
+          this.renderEventOptions(contentEl);
+        });
+      });
+
+    // Event options container
+    this.eventOptionsEl = contentEl.createDiv({ cls: "claw-trigger-event-options" });
+    this.renderEventOptions(contentEl);
+
+    // Action type
+    new Setting(contentEl)
+      .setName("Action")
+      .setDesc("What to execute when triggered")
+      .addDropdown((dd) => {
+        dd.addOption("run-skill", "Run Skill");
+        dd.addOption("run-prompt", "Run Prompt");
+        dd.setValue(this.actionType);
+        dd.onChange((v) => {
+          this.actionType = v as TriggerAction["type"];
+          this.renderActionOptions(contentEl);
+        });
+      });
+
+    // Action options container
+    this.actionOptionsEl = contentEl.createDiv({ cls: "claw-trigger-action-options" });
+    this.renderActionOptions(contentEl);
+
+    // Buttons
+    new Setting(contentEl)
+      .addButton((btn) =>
+        btn
+          .setButtonText("Create")
+          .setCta()
+          .onClick(() => this.handleCreate())
+      )
+      .addButton((btn) =>
+        btn.setButtonText("Cancel").onClick(() => this.close())
+      );
+  }
+
+  private eventOptionsEl: HTMLElement | null = null;
+  private actionOptionsEl: HTMLElement | null = null;
+
+  private renderEventOptions(_containerEl: HTMLElement): void {
+    if (!this.eventOptionsEl) return;
+    this.eventOptionsEl.empty();
+
+    if (this.eventType === "on-file-create" || this.eventType === "on-file-modify") {
+      new Setting(this.eventOptionsEl)
+        .setName("File pattern (optional)")
+        .setDesc("Glob pattern, e.g. Daily/*.md or Projects/**")
+        .addText((text) =>
+          text.setPlaceholder("**/*.md").onChange((v) => { this.eventPattern = v; })
+        );
+    }
+
+    if (this.eventType === "on-interval") {
+      new Setting(this.eventOptionsEl)
+        .setName("Interval (minutes)")
+        .addText((text) =>
+          text.setValue("30").onChange((v) => { this.eventMinutes = parseInt(v, 10) || 30; })
+        );
+    }
+
+    if (this.eventType === "on-cron") {
+      new Setting(this.eventOptionsEl)
+        .setName("Cron expression")
+        .setDesc("Standard cron format: minute hour day month weekday")
+        .addText((text) =>
+          text.setPlaceholder("0 9 * * *").setValue(this.eventCron)
+            .onChange((v) => { this.eventCron = v; })
+        );
+    }
+  }
+
+  private renderActionOptions(_containerEl: HTMLElement): void {
+    if (!this.actionOptionsEl) return;
+    this.actionOptionsEl.empty();
+
+    if (this.actionType === "run-skill") {
+      const skills = this.plugin.skills;
+      if (skills.length > 0) {
+        new Setting(this.actionOptionsEl)
+          .setName("Skill")
+          .addDropdown((dd) => {
+            for (const skill of skills) {
+              dd.addOption(skill.name, skill.name);
+            }
+            dd.setValue(skills[0].name);
+            dd.onChange((v) => { this.actionSkillName = v; });
+            this.actionSkillName = skills[0].name;
+          });
+      } else {
+        this.actionOptionsEl.createEl("div", {
+          text: "No skills available. Create skills first.",
+          cls: "setting-item-description",
+        });
+      }
+    }
+
+    if (this.actionType === "run-prompt") {
+      new Setting(this.actionOptionsEl)
+        .setName("Prompt")
+        .setDesc("What should the AI do?")
+        .addTextArea((ta) => {
+          ta.setPlaceholder("Review my daily notes from this week and create a summary...")
+            .onChange((v) => { this.actionPrompt = v; });
+          ta.inputEl.rows = 4;
+          ta.inputEl.style.width = "100%";
+        });
+    }
+  }
+
+  private async handleCreate(): Promise<void> {
+    if (!this.name.trim()) {
+      new Notice("Please enter a trigger name.");
+      return;
+    }
+
+    // Build event
+    let event: TriggerEvent;
+    switch (this.eventType) {
+      case "on-file-create":
+        event = { type: "on-file-create", pattern: this.eventPattern || undefined };
+        break;
+      case "on-file-modify":
+        event = { type: "on-file-modify", pattern: this.eventPattern || undefined };
+        break;
+      case "on-interval":
+        event = { type: "on-interval", minutes: this.eventMinutes };
+        break;
+      case "on-cron":
+        event = { type: "on-cron", expression: this.eventCron };
+        break;
+      default:
+        event = { type: this.eventType } as TriggerEvent;
+        break;
+    }
+
+    // Build action
+    let action: TriggerAction;
+    if (this.actionType === "run-skill") {
+      if (!this.actionSkillName) {
+        new Notice("Please select a skill.");
+        return;
+      }
+      action = { type: "run-skill", skillName: this.actionSkillName };
+    } else {
+      if (!this.actionPrompt.trim()) {
+        new Notice("Please enter a prompt.");
+        return;
+      }
+      action = { type: "run-prompt", prompt: this.actionPrompt };
+    }
+
+    try {
+      await this.plugin.triggerService?.createTrigger({
+        name: this.name.trim(),
+        enabled: true,
+        event,
+        action,
+      });
+      new Notice(`Created trigger: ${this.name}`);
+      this.close();
+      this.onCreated();
+    } catch (err: any) {
+      new Notice(`Failed to create trigger: ${err.message}`);
+    }
+  }
+
+  onClose(): void {
+    this.contentEl.empty();
   }
 }

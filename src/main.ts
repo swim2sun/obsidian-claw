@@ -8,6 +8,7 @@ import { loadSkills, installDefaultSkills, createSkillTemplate, SKILLS_DIR } fro
 import { DatabaseService } from "@/services/DatabaseService";
 import { NoteTracker } from "@/services/NoteTracker";
 import { TaskTracker } from "@/services/TaskTracker";
+import { TriggerService } from "@/triggers/TriggerService";
 
 export default class ClawPlugin extends Plugin {
   settings: ClawSettings = DEFAULT_SETTINGS;
@@ -23,6 +24,8 @@ export default class ClawPlugin extends Plugin {
   noteTracker: NoteTracker | null = null;
   /** Task completion tracker */
   taskTracker: TaskTracker | null = null;
+  /** Trigger/automation service */
+  triggerService: TriggerService | null = null;
 
   async onload() {
     // Load settings
@@ -228,6 +231,37 @@ export default class ClawPlugin extends Plugin {
       })
     );
 
+    // ── Trigger commands ────────────────────────────────────────────────
+
+    this.addCommand({
+      id: "list-triggers",
+      name: "List Triggers",
+      callback: () => {
+        const triggers = this.triggerService?.getStore().getAll() ?? [];
+        if (triggers.length === 0) {
+          new Notice("No triggers configured. Create one in Settings → Triggers.");
+          return;
+        }
+        const lines = triggers.map(
+          (t) => `${t.enabled ? "✅" : "⏸"} ${t.name} — ${t.event.type}`
+        );
+        new Notice(lines.join("\n"), 8000);
+      },
+    });
+
+    this.addCommand({
+      id: "run-trigger",
+      name: "Run Trigger Now",
+      callback: () => {
+        const triggers = this.triggerService?.getStore().getAll() ?? [];
+        if (triggers.length === 0) {
+          new Notice("No triggers configured.");
+          return;
+        }
+        new RunTriggerModal(this.app, this).open();
+      },
+    });
+
     // Register settings tab
     this.addSettingTab(new ClawSettingTab(this.app, this));
 
@@ -237,10 +271,16 @@ export default class ClawPlugin extends Plugin {
     // Open chat view on startup (right sidebar)
     this.app.workspace.onLayoutReady(() => {
       this.activateView();
+
+      // Initialize trigger service after layout is ready
+      this.initTriggerService();
     });
   }
 
   async onunload() {
+    // Stop trigger service
+    this.triggerService?.stop();
+
     // Stop trackers
     this.noteTracker?.stop();
     this.taskTracker?.stop();
@@ -250,6 +290,29 @@ export default class ClawPlugin extends Plugin {
 
     // Clean up views
     this.app.workspace.detachLeavesOfType(CHAT_VIEWTYPE);
+  }
+
+  /**
+   * Initialize the trigger/automation service.
+   */
+  private async initTriggerService(): Promise<void> {
+    try {
+      this.triggerService = new TriggerService(
+        this.app,
+        this.settings,
+        this.db,
+        this.skills,
+        undefined, // Use default safety limits
+        async (updatedCredentials) => {
+          this.settings.antigravityCredentials = updatedCredentials;
+          await this.saveSettings();
+        }
+      );
+      await this.triggerService.start();
+      console.log("[Claw] Trigger service started");
+    } catch (err) {
+      console.error("[Claw] Failed to initialize trigger service:", err);
+    }
   }
 
   /**
@@ -899,5 +962,50 @@ function parseGitHubUrl(url: string): ParsedGitHubUrl | null {
     return { owner, repo };
   } catch {
     return null;
+  }
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// RunTriggerModal — pick a trigger to run manually
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+class RunTriggerModal extends Modal {
+  private plugin: ClawPlugin;
+
+  constructor(app: import("obsidian").App, plugin: ClawPlugin) {
+    super(app);
+    this.plugin = plugin;
+  }
+
+  onOpen(): void {
+    const { contentEl } = this;
+    contentEl.empty();
+    contentEl.createEl("h2", { text: "Run Trigger" });
+
+    const triggers = this.plugin.triggerService?.getStore().getAll() ?? [];
+
+    if (triggers.length === 0) {
+      contentEl.createEl("p", { text: "No triggers configured. Create one in Settings → Triggers." });
+      return;
+    }
+
+    for (const trigger of triggers) {
+      new Setting(contentEl)
+        .setName(trigger.name)
+        .setDesc(`${trigger.event.type} • ${trigger.enabled ? "Enabled" : "Disabled"} • Ran ${trigger.runCount} time(s)`)
+        .addButton((btn) =>
+          btn
+            .setButtonText("Run Now")
+            .setCta()
+            .onClick(async () => {
+              this.close();
+              await this.plugin.triggerService?.runTriggerNow(trigger.id);
+            })
+        );
+    }
+  }
+
+  onClose(): void {
+    this.contentEl.empty();
   }
 }
