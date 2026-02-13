@@ -130,7 +130,7 @@ const MessageContent: React.FC<{
     } else if (sender === USER_SENDER) {
       // User messages: plain text, preserve whitespace
       const textEl = document.createElement("div");
-      textEl.className = "pi-agent-message-user-text";
+      textEl.className = "claw-message-user-text";
       textEl.textContent = content;
       contentRef.current.appendChild(textEl);
     } else {
@@ -171,7 +171,7 @@ const MessageContent: React.FC<{
     };
   }, [content, sender, app]);
 
-  return <div ref={contentRef} className="pi-agent-message-content" />;
+  return <div ref={contentRef} className="claw-message-content" />;
 };
 
 // ─── ChatSingleMessage ────────────────────────────────────────────────────
@@ -239,8 +239,8 @@ const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
 
   return (
     <div
-      className={`pi-agent-message ${
-        isUser ? "pi-agent-message-user" : "pi-agent-message-assistant"
+      className={`claw-message ${
+        isUser ? "claw-message-user" : "claw-message-assistant"
       }`}
     >
       {/* Tool calls banner (before text content) */}
@@ -250,10 +250,10 @@ const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
 
       {/* Message content — or edit mode */}
       {isEditing ? (
-        <div className="pi-agent-edit-container">
+        <div className="claw-edit-container">
           <textarea
             ref={editRef}
-            className="pi-agent-edit-textarea"
+            className="claw-edit-textarea"
             value={editContent}
             onChange={(e) => {
               setEditContent(e.target.value);
@@ -270,15 +270,15 @@ const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
               }
             }}
           />
-          <div className="pi-agent-edit-actions">
+          <div className="claw-edit-actions">
             <button
-              className="pi-agent-edit-btn primary"
+              className="claw-edit-btn primary"
               onClick={handleSubmitEdit}
             >
               Send
             </button>
             <button
-              className="pi-agent-edit-btn"
+              className="claw-edit-btn"
               onClick={handleCancelEdit}
             >
               Cancel
@@ -286,7 +286,7 @@ const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
           </div>
         </div>
       ) : isError ? (
-        <div className="pi-agent-error-message">{message.content}</div>
+        <div className="claw-error-message">{message.content}</div>
       ) : (
         <>
           <MessageContent
@@ -297,13 +297,13 @@ const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
           />
           {/* Display attached images */}
           {message.images && message.images.length > 0 && (
-            <div className="pi-agent-message-images">
+            <div className="claw-message-images">
               {message.images.map((img, idx) => (
                 <img
                   key={idx}
                   src={`data:${img.mimeType};base64,${img.data}`}
                   alt={`Attached image ${idx + 1}`}
-                  className="pi-agent-message-image"
+                  className="claw-message-image"
                 />
               ))}
             </div>
@@ -322,12 +322,12 @@ const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
           </span>
 
           {/* Action buttons — visible on hover */}
-          <div className="pi-agent-message-actions">
+          <div className="claw-message-actions">
             {/* Retry (for error messages only) */}
             {isError && onRetry && (
               <button
                 onClick={onRetry}
-                className="pi-agent-action-btn"
+                className="claw-action-btn"
                 title="Retry"
                 aria-label="Retry"
               >
@@ -339,7 +339,7 @@ const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
             {isUser && onEdit && (
               <button
                 onClick={handleStartEdit}
-                className="pi-agent-action-btn"
+                className="claw-action-btn"
                 title="Edit & resend"
                 aria-label="Edit message"
               >
@@ -350,7 +350,7 @@ const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
             {/* Copy */}
             <button
               onClick={handleCopy}
-              className={`pi-agent-action-btn ${isCopied ? "copied" : ""}`}
+              className={`claw-action-btn ${isCopied ? "copied" : ""}`}
               title={isCopied ? "Copied!" : "Copy"}
               aria-label="Copy message"
             >
@@ -361,7 +361,7 @@ const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
             {onDelete && (
               <button
                 onClick={onDelete}
-                className="pi-agent-action-btn"
+                className="claw-action-btn"
                 title="Delete message"
                 aria-label="Delete message"
               >
@@ -411,11 +411,11 @@ export const ChatMessages = memo<ChatMessagesProps>(
 
     if (messages.length === 0 && !isLoading) {
       return (
-        <div className="pi-agent-messages">
-          <div className="pi-agent-empty-state">
+        <div className="claw-messages">
+          <div className="claw-empty-state">
             {/* Bot icon */}
             <svg
-              className="pi-agent-empty-icon"
+              className="claw-empty-icon"
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 24 24"
               fill="none"
@@ -432,8 +432,8 @@ export const ChatMessages = memo<ChatMessagesProps>(
               <path d="M9 13v2" />
             </svg>
 
-            <div className="pi-agent-empty-title">Pi Agent</div>
-            <div className="pi-agent-empty-subtitle">
+            <div className="claw-empty-title">Claw</div>
+            <div className="claw-empty-subtitle">
               Your AI assistant for Obsidian. I can read, write, and edit files in your vault, and execute commands on your system.
             </div>
           </div>
@@ -446,7 +446,7 @@ export const ChatMessages = memo<ChatMessagesProps>(
     return (
       <div
         ref={scrollContainerRef}
-        className="pi-agent-messages"
+        className="claw-messages"
       >
         {messages.map((message, index) => (
           <ChatSingleMessage
@@ -492,14 +492,14 @@ export const ChatMessages = memo<ChatMessagesProps>(
 
         {/* Loading indicator (no text and no tool calls yet) */}
         {isLoading && !currentStreamingText && (!currentStreamingToolCalls || currentStreamingToolCalls.length === 0) && (
-          <div className="pi-agent-message pi-agent-message-assistant">
+          <div className="claw-message claw-message-assistant">
             <div className="tw-flex tw-items-center tw-gap-2 tw-py-2">
-              <span className="pi-agent-spinner" />
+              <span className="claw-spinner" />
               <span
                 className="tw-text-muted"
                 style={{ fontSize: "var(--font-ui-small)" }}
               >
-                Thinking<span className="pi-agent-thinking-dots" />
+                Thinking<span className="claw-thinking-dots" />
               </span>
             </div>
           </div>

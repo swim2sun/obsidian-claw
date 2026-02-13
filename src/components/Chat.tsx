@@ -8,7 +8,7 @@
 import * as React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { App, Notice } from "obsidian";
-import type PiAgentPlugin from "@/main";
+import type ClawPlugin from "@/main";
 import { AI_SENDER, USER_SENDER } from "@/constants";
 import type { ChatMessage, ToolCallInfo } from "@/types";
 import type { Skill } from "@/skills/types";
@@ -27,7 +27,7 @@ import type {
 } from "@/services/agentTypes";
 
 interface ChatProps {
-  plugin: PiAgentPlugin;
+  plugin: ClawPlugin;
   app: App;
 }
 
@@ -108,7 +108,7 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
     const handler = (_skills: Skill[]) => {
       setSkills([..._skills]);
     };
-    const ref = (app.workspace as any).on("pi-agent:skills-updated", handler);
+    const ref = (app.workspace as any).on("claw:skills-updated", handler);
     return () => { app.workspace.offref(ref); };
   }, [app]);
 
@@ -379,7 +379,7 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
 
     lines.push(`# ${title}`);
     lines.push("");
-    lines.push(`> Exported from Pi Agent on ${now.toLocaleString()}`);
+      lines.push(`> Exported from Claw on ${now.toLocaleString()}`);
     lines.push(`> Model: ${plugin.settings.modelId}`);
     lines.push("");
     lines.push("---");
@@ -397,7 +397,7 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
         lines.push(msg.content);
         lines.push("");
       } else {
-        lines.push(`## Pi Agent  (${time})`);
+        lines.push(`## Claw  (${time})`);
         lines.push("");
 
         // Tool calls
@@ -424,12 +424,12 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
 
     // Create the note in vault
     const sanitizedTitle = title.replace(/[\\/:*?"<>|]/g, "-").slice(0, 80);
-    let notePath = `Pi Agent - ${sanitizedTitle} (${dateStr}).md`;
+    let notePath = `Claw - ${sanitizedTitle} (${dateStr}).md`;
 
     // Avoid overwriting
     let counter = 1;
     while (app.vault.getAbstractFileByPath(notePath)) {
-      notePath = `Pi Agent - ${sanitizedTitle} (${dateStr}) ${counter}.md`;
+      notePath = `Claw - ${sanitizedTitle} (${dateStr}) ${counter}.md`;
       counter++;
     }
 
@@ -461,9 +461,9 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
       handleExportChat();
     };
 
-    const ref1 = (app.workspace as any).on("pi-agent:send-text", handleSendText);
-    const ref2 = (app.workspace as any).on("pi-agent:new-chat", handleNewChatEvent);
-    const ref3 = (app.workspace as any).on("pi-agent:export-chat", handleExportEvent);
+    const ref1 = (app.workspace as any).on("claw:send-text", handleSendText);
+    const ref2 = (app.workspace as any).on("claw:new-chat", handleNewChatEvent);
+    const ref3 = (app.workspace as any).on("claw:export-chat", handleExportEvent);
     return () => {
       app.workspace.offref(ref1);
       app.workspace.offref(ref2);
@@ -566,7 +566,7 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
     currentToolCalls.length > 0 ? currentToolCalls : undefined;
 
   return (
-    <div className="pi-agent-chat">
+    <div className="claw-chat">
       <ChatControls
         settings={plugin.settings}
         onNewChat={handleNewChat}

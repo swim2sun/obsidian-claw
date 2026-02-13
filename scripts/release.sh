@@ -32,11 +32,11 @@ MIN_APP_VERSION=$(grep -o '"minAppVersion": *"[^"]*"' manifest.json | grep -o '"
 # Update manifest.json
 cat > manifest.json << EOF
 {
-  "id": "pi-agent",
-  "name": "Pi Agent",
+  "id": "claw",
+  "name": "Claw",
   "version": "$VERSION",
   "minAppVersion": "$MIN_APP_VERSION",
-  "description": "An AI coding agent powered by pi-coding-agent for Obsidian. Read, write, edit files, execute bash commands, and use skills.",
+  "description": "An AI coding agent for Obsidian. Read, write, edit files, execute bash commands, and use skills.",
   "author": "xiangyang",
   "isDesktopOnly": false
 }

@@ -3,7 +3,7 @@
  *
  * Ported from pi-mono/packages/coding-agent/src/core/skills.ts
  * Simplified for Obsidian:
- * - Only project-level skills (<vault>/.pi/skills/)
+ * - Only project-level skills (<vault>/.claw/skills/)
  * - No .gitignore support (vault skills dirs are small & user-curated)
  * - Uses Node.js fs (same as other tools — we're desktop-only for this)
  */
@@ -18,7 +18,7 @@ import type {
 // ─── Constants ────────────────────────────────────────────────────────────
 
 /** Skills directory relative to vault root */
-export const SKILLS_DIR = ".pi/skills";
+export const SKILLS_DIR = ".claw/skills";
 
 /** Max name length per Agent Skills spec */
 const MAX_NAME_LENGTH = 64;
@@ -267,7 +267,7 @@ function loadSkillsFromDirInternal(
 }
 
 /**
- * Load all skills from a vault's .pi/skills/ directory.
+ * Load all skills from a vault's .claw/skills/ directory.
  *
  * @param vaultPath Absolute path to the vault root
  * @param disabledSkills Names of skills to exclude
@@ -400,7 +400,7 @@ export function expandSkillCommand(text: string, skills: Skill[]): string {
 /**
  * Create a skill template file at the given path.
  *
- * @param skillDir  Absolute path to the skill directory (e.g., <vault>/.pi/skills/my-skill/)
+ * @param skillDir  Absolute path to the skill directory (e.g., <vault>/.claw/skills/my-skill/)
  * @param name      Skill name
  * @param description  Skill description
  * @param body      Optional body content (if not provided, uses a generic template)
@@ -730,7 +730,7 @@ tags: [review, weekly]
 ];
 
 /**
- * Install default skills into a vault's .pi/skills/ directory.
+ * Install default skills into a vault's .claw/skills/ directory.
  * Only creates skills that don't already exist.
  *
  * @param vaultPath  Absolute path to the vault root

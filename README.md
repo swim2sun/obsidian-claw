@@ -1,4 +1,4 @@
-# Pi Agent for Obsidian
+# Claw for Obsidian
 
 An AI coding agent plugin for Obsidian, powered by LLMs. Read, write, edit files, execute bash commands, search your vault, and use skills — all from within Obsidian.
 
@@ -27,14 +27,14 @@ An AI coding agent plugin for Obsidian, powered by LLMs. Read, write, edit files
 ### Manual Install
 
 1. Download `main.js`, `styles.css`, and `manifest.json` from the [latest release](../../releases/latest)
-2. Create folder `<vault>/.obsidian/plugins/pi-agent/`
+2. Create folder `<vault>/.obsidian/plugins/claw/`
 3. Copy the three files into that folder
-4. Reload Obsidian and enable "Pi Agent" in Settings → Community Plugins
+4. Reload Obsidian and enable "Claw" in Settings → Community Plugins
 
 ### From Source
 
 ```bash
-cd obsidian-pi-agent
+cd obsidian-claw
 pnpm install
 pnpm build
 ```
@@ -43,7 +43,7 @@ Then copy `main.js`, `styles.css`, and `manifest.json` to your vault's plugin di
 
 ## Configuration
 
-Open **Settings → Pi Agent** to configure:
+Open **Settings → Claw** to configure:
 
 - **Provider** — Choose between Antigravity, Anthropic, or OpenAI
 - **API Key** — Enter your API key (or log in via Antigravity OAuth)
@@ -54,7 +54,7 @@ Open **Settings → Pi Agent** to configure:
 
 ## Usage
 
-1. Open Pi Agent from the ribbon icon or Command Palette (`Pi Agent: Open Chat`)
+1. Open Claw from the ribbon icon or Command Palette (`Claw: Open Chat`)
 2. Type your message (use `@` to reference notes, `/` for skills)
 3. Press Enter to send
 
@@ -67,11 +67,11 @@ Open **Settings → Pi Agent** to configure:
 
 ### Commands
 
-- **Pi Agent: Open Chat** — Open the chat panel
-- **Pi Agent: New Chat** — Start a new conversation
-- **Pi Agent: Send Selection to Agent** — Send selected text
-- **Pi Agent: Export Chat** — Export current chat to a Markdown note
-- **Pi Agent: Install Skill from GitHub** — Install a skill from a GitHub URL
+- **Claw: Open Chat** — Open the chat panel
+- **Claw: New Chat** — Start a new conversation
+- **Claw: Send Selection to Agent** — Send selected text
+- **Claw: Export Chat** — Export current chat to a Markdown note
+- **Claw: Install Skill from GitHub** — Install a skill from a GitHub URL
 
 ## Development
 

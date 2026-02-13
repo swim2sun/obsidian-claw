@@ -14,7 +14,7 @@
  * to bypass Electron CORS restrictions on cloudcode-pa.googleapis.com.
  */
 
-import type { PiAgentSettings, AntigravityCredentials } from "@/types";
+import type { ClawSettings, AntigravityCredentials } from "@/types";
 import type { ToolDefinition } from "@/tools/types";
 import type {
   AgentConversationMessage,
@@ -175,11 +175,11 @@ function resolveThoughtSignature(
 // ─── Service ───────────────────────────────────────────────────────────
 
 export class LLMService {
-  private settings: PiAgentSettings;
+  private settings: ClawSettings;
   private onCredentialsUpdated?: (credentials: AntigravityCredentials) => void;
 
   constructor(
-    settings: PiAgentSettings,
+    settings: ClawSettings,
     onCredentialsUpdated?: (credentials: AntigravityCredentials) => void
   ) {
     this.settings = settings;
@@ -233,10 +233,10 @@ export class LLMService {
       case "antigravity":
         return this.streamAntigravityWithTools(messages, tools, systemPrompt, modelId, callbacks, signal);
       case "anthropic":
-        if (!apiKey) throw new Error("No API key configured. Set your Anthropic API key in Pi Agent settings.");
+        if (!apiKey) throw new Error("No API key configured. Set your Anthropic API key in Claw settings.");
         return this.streamAnthropicWithTools(messages, tools, systemPrompt, modelId, apiKey, callbacks, signal);
       case "openai":
-        if (!apiKey) throw new Error("No API key configured. Set your OpenAI API key in Pi Agent settings.");
+        if (!apiKey) throw new Error("No API key configured. Set your OpenAI API key in Claw settings.");
         return this.streamOpenAIWithTools(messages, tools, systemPrompt, modelId, apiKey, callbacks, signal);
       default:
         throw new Error(`Unsupported provider: ${provider}`);
@@ -287,7 +287,7 @@ export class LLMService {
   ): Promise<LLMResponse> {
     let credentials = this.settings.antigravityCredentials;
     if (!credentials) {
-      throw new Error("Not authenticated with Antigravity. Please log in via Pi Agent settings.");
+      throw new Error("Not authenticated with Antigravity. Please log in via Claw settings.");
     }
 
     // Refresh token if expired

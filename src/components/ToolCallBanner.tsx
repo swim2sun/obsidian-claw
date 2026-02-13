@@ -232,28 +232,28 @@ const WriteToolCall: React.FC<{ toolCall: ToolCallInfo; app?: App }> = memo(
     }, [app, filePath]);
 
     return (
-      <div className={`pi-tool-call ${toolCall.error ? "pi-tool-call-error" : ""}`}>
-        <button className="pi-tool-call-header" onClick={handleClick} title="Click to open file">
-          <span className="pi-tool-call-icon">{getToolIcon("write")}</span>
-          <span className="pi-tool-call-name">{toolCall.displayName}</span>
-          <span className="pi-tool-call-args-brief" title={filePath}>
+      <div className={`claw-tool-call ${toolCall.error ? "claw-tool-call-error" : ""}`}>
+        <button className="claw-tool-call-header" onClick={handleClick} title="Click to open file">
+          <span className="claw-tool-call-icon">{getToolIcon("write")}</span>
+          <span className="claw-tool-call-name">{toolCall.displayName}</span>
+          <span className="claw-tool-call-args-brief" title={filePath}>
             {getFileName(filePath)}
           </span>
-          <span className={`pi-tool-call-status ${status.dotClass}`}>
-            {toolCall.isExecuting && <span className="pi-agent-spinner" />}
+          <span className={`claw-tool-call-status ${status.dotClass}`}>
+            {toolCall.isExecuting && <span className="claw-spinner" />}
             {status.label}
           </span>
         </button>
 
         {/* Content preview */}
         {content && !toolCall.isExecuting && (
-          <div className="pi-tool-call-inline-preview">
-            <pre className="pi-tool-call-preview-code">
+          <div className="claw-tool-call-inline-preview">
+            <pre className="claw-tool-call-preview-code">
               {previewLines.join("\n")}
             </pre>
             {hasMore && (
               <button
-                className="pi-tool-call-diff-toggle"
+                className="claw-tool-call-diff-toggle"
                 onClick={(e) => {
                   e.stopPropagation();
                   setIsExpanded(!isExpanded);
@@ -266,10 +266,10 @@ const WriteToolCall: React.FC<{ toolCall: ToolCallInfo; app?: App }> = memo(
         )}
 
         {toolCall.error && (
-          <div className="pi-tool-call-body">
-            <div className="pi-tool-call-section">
-              <div className="pi-tool-call-section-label pi-tool-call-error-label">Error</div>
-              <pre className="pi-tool-call-output pi-tool-call-error-output">{toolCall.error}</pre>
+          <div className="claw-tool-call-body">
+            <div className="claw-tool-call-section">
+              <div className="claw-tool-call-section-label claw-tool-call-error-label">Error</div>
+              <pre className="claw-tool-call-output claw-tool-call-error-output">{toolCall.error}</pre>
             </div>
           </div>
         )}
@@ -305,29 +305,29 @@ const EditToolCall: React.FC<{ toolCall: ToolCallInfo; app?: App }> = memo(
     }, [app, filePath]);
 
     return (
-      <div className={`pi-tool-call ${toolCall.error ? "pi-tool-call-error" : ""}`}>
-        <button className="pi-tool-call-header" onClick={handleClick} title="Click to open file">
-          <span className="pi-tool-call-icon">{getToolIcon("edit")}</span>
-          <span className="pi-tool-call-name">{toolCall.displayName}</span>
-          <span className="pi-tool-call-args-brief" title={filePath}>
+      <div className={`claw-tool-call ${toolCall.error ? "claw-tool-call-error" : ""}`}>
+        <button className="claw-tool-call-header" onClick={handleClick} title="Click to open file">
+          <span className="claw-tool-call-icon">{getToolIcon("edit")}</span>
+          <span className="claw-tool-call-name">{toolCall.displayName}</span>
+          <span className="claw-tool-call-args-brief" title={filePath}>
             {getFileName(filePath)}
           </span>
-          <span className={`pi-tool-call-status ${status.dotClass}`}>
-            {toolCall.isExecuting && <span className="pi-agent-spinner" />}
+          <span className={`claw-tool-call-status ${status.dotClass}`}>
+            {toolCall.isExecuting && <span className="claw-spinner" />}
             {status.label}
           </span>
         </button>
 
         {/* Inline diff preview */}
         {isEditWithDiff && diffLines.length > 0 && (
-          <div className="pi-tool-call-inline-diff">
-            <pre className="pi-tool-call-diff pi-tool-call-inline-diff-content">
+          <div className="claw-tool-call-inline-diff">
+            <pre className="claw-tool-call-diff claw-tool-call-inline-diff-content">
               {visibleDiffLines.map((line, i) => (
                 <span
                   key={i}
                   className={
-                    line.startsWith("-") ? "pi-diff-removed" :
-                    line.startsWith("+") ? "pi-diff-added" : ""
+                    line.startsWith("-") ? "claw-diff-removed" :
+                    line.startsWith("+") ? "claw-diff-added" : ""
                   }
                 >
                   {line}
@@ -337,7 +337,7 @@ const EditToolCall: React.FC<{ toolCall: ToolCallInfo; app?: App }> = memo(
             </pre>
             {hasMoreLines && (
               <button
-                className="pi-tool-call-diff-toggle"
+                className="claw-tool-call-diff-toggle"
                 onClick={(e) => {
                   e.stopPropagation();
                   setIsDiffExpanded(!isDiffExpanded);
@@ -350,10 +350,10 @@ const EditToolCall: React.FC<{ toolCall: ToolCallInfo; app?: App }> = memo(
         )}
 
         {toolCall.error && (
-          <div className="pi-tool-call-body">
-            <div className="pi-tool-call-section">
-              <div className="pi-tool-call-section-label pi-tool-call-error-label">Error</div>
-              <pre className="pi-tool-call-output pi-tool-call-error-output">{toolCall.error}</pre>
+          <div className="claw-tool-call-body">
+            <div className="claw-tool-call-section">
+              <div className="claw-tool-call-section-label claw-tool-call-error-label">Error</div>
+              <pre className="claw-tool-call-output claw-tool-call-error-output">{toolCall.error}</pre>
             </div>
           </div>
         )}
@@ -406,32 +406,32 @@ const ReadToolCall: React.FC<{ toolCall: ToolCallInfo; app?: App }> = memo(
     }, [app, filePath]);
 
     return (
-      <div className={`pi-tool-call ${toolCall.error ? "pi-tool-call-error" : ""}`}>
-        <button className="pi-tool-call-header" onClick={handleClick} title="Click to open file">
-          <span className="pi-tool-call-icon">{getToolIcon("read")}</span>
-          <span className="pi-tool-call-name">{toolCall.displayName}</span>
-          <span className="pi-tool-call-args-brief" title={filePath}>
+      <div className={`claw-tool-call ${toolCall.error ? "claw-tool-call-error" : ""}`}>
+        <button className="claw-tool-call-header" onClick={handleClick} title="Click to open file">
+          <span className="claw-tool-call-icon">{getToolIcon("read")}</span>
+          <span className="claw-tool-call-name">{toolCall.displayName}</span>
+          <span className="claw-tool-call-args-brief" title={filePath}>
             {getFileName(filePath)}
           </span>
-          <span className={`pi-tool-call-status ${status.dotClass}`}>
-            {toolCall.isExecuting && <span className="pi-agent-spinner" />}
+          <span className={`claw-tool-call-status ${status.dotClass}`}>
+            {toolCall.isExecuting && <span className="claw-spinner" />}
             {status.label}
           </span>
         </button>
 
         {/* Formatted content preview with line numbers */}
         {codeLines.length > 0 && !toolCall.isExecuting && (
-          <div className="pi-tool-call-inline-preview">
-            <pre className="pi-tool-call-preview-code pi-tool-call-read-code">
+          <div className="claw-tool-call-inline-preview">
+            <pre className="claw-tool-call-preview-code claw-tool-call-read-code">
               {visibleLines.map((line, i) => (
-                <span key={i} className="pi-tool-call-read-line">
-                  <span className="pi-tool-call-read-linenum">{line.lineNo.trim()}</span>{line.text}{i < visibleLines.length - 1 ? "\n" : ""}
+                <span key={i} className="claw-tool-call-read-line">
+                  <span className="claw-tool-call-read-linenum">{line.lineNo.trim()}</span>{line.text}{i < visibleLines.length - 1 ? "\n" : ""}
                 </span>
               ))}
             </pre>
             {hasMore && (
               <button
-                className="pi-tool-call-diff-toggle"
+                className="claw-tool-call-diff-toggle"
                 onClick={(e) => {
                   e.stopPropagation();
                   setIsExpanded(!isExpanded);
@@ -441,16 +441,16 @@ const ReadToolCall: React.FC<{ toolCall: ToolCallInfo; app?: App }> = memo(
               </button>
             )}
             {truncationNotice && !isExpanded && (
-              <div className="pi-tool-call-read-notice">{truncationNotice}</div>
+              <div className="claw-tool-call-read-notice">{truncationNotice}</div>
             )}
           </div>
         )}
 
         {toolCall.error && (
-          <div className="pi-tool-call-body">
-            <div className="pi-tool-call-section">
-              <div className="pi-tool-call-section-label pi-tool-call-error-label">Error</div>
-              <pre className="pi-tool-call-output pi-tool-call-error-output">{toolCall.error}</pre>
+          <div className="claw-tool-call-body">
+            <div className="claw-tool-call-section">
+              <div className="claw-tool-call-section-label claw-tool-call-error-label">Error</div>
+              <pre className="claw-tool-call-output claw-tool-call-error-output">{toolCall.error}</pre>
             </div>
           </div>
         )}
@@ -513,36 +513,36 @@ const VaultSearchToolCall: React.FC<{ toolCall: ToolCallInfo }> = memo(({ toolCa
   const visibleItems = isExpanded ? items : items.slice(0, MAX_SEARCH_RESULTS);
 
   return (
-    <div className={`pi-tool-call ${toolCall.error ? "pi-tool-call-error" : ""}`}>
-      <div className="pi-tool-call-header pi-tool-call-header-static">
-        <span className="pi-tool-call-icon">{getToolIcon("vault_search")}</span>
-        <span className="pi-tool-call-name">{toolCall.displayName}</span>
-        <span className="pi-tool-call-args-brief" title={query}>
+    <div className={`claw-tool-call ${toolCall.error ? "claw-tool-call-error" : ""}`}>
+      <div className="claw-tool-call-header claw-tool-call-header-static">
+        <span className="claw-tool-call-icon">{getToolIcon("vault_search")}</span>
+        <span className="claw-tool-call-name">{toolCall.displayName}</span>
+        <span className="claw-tool-call-args-brief" title={query}>
           "{query}"
         </span>
-        <span className={`pi-tool-call-status ${status.dotClass}`}>
-          {toolCall.isExecuting && <span className="pi-agent-spinner" />}
+        <span className={`claw-tool-call-status ${status.dotClass}`}>
+          {toolCall.isExecuting && <span className="claw-spinner" />}
           {status.label}
         </span>
       </div>
 
       {items.length > 0 && !toolCall.isExecuting && (
-        <div className="pi-tool-call-search-results">
-          <div className="pi-tool-call-search-summary">{summary}</div>
+        <div className="claw-tool-call-search-results">
+          <div className="claw-tool-call-search-summary">{summary}</div>
           {visibleItems.map((item, i) => (
-            <div key={i} className="pi-tool-call-search-item">
-              <div className="pi-tool-call-search-path">{item.path}</div>
+            <div key={i} className="claw-tool-call-search-item">
+              <div className="claw-tool-call-search-path">{item.path}</div>
               {item.tags && (
-                <div className="pi-tool-call-search-tags">{item.tags}</div>
+                <div className="claw-tool-call-search-tags">{item.tags}</div>
               )}
               {item.snippet && (
-                <div className="pi-tool-call-search-snippet">{item.snippet}</div>
+                <div className="claw-tool-call-search-snippet">{item.snippet}</div>
               )}
             </div>
           ))}
           {hasMore && (
             <button
-              className="pi-tool-call-diff-toggle"
+              className="claw-tool-call-diff-toggle"
               onClick={(e) => {
                 e.stopPropagation();
                 setIsExpanded(!isExpanded);
@@ -556,16 +556,16 @@ const VaultSearchToolCall: React.FC<{ toolCall: ToolCallInfo }> = memo(({ toolCa
 
       {/* Fallback for non-standard output or no matches */}
       {items.length === 0 && output && !toolCall.isExecuting && (
-        <div className="pi-tool-call-inline-preview">
-          <pre className="pi-tool-call-preview-code">{output}</pre>
+        <div className="claw-tool-call-inline-preview">
+          <pre className="claw-tool-call-preview-code">{output}</pre>
         </div>
       )}
 
       {toolCall.error && (
-        <div className="pi-tool-call-body">
-          <div className="pi-tool-call-section">
-            <div className="pi-tool-call-section-label pi-tool-call-error-label">Error</div>
-            <pre className="pi-tool-call-output pi-tool-call-error-output">{toolCall.error}</pre>
+        <div className="claw-tool-call-body">
+          <div className="claw-tool-call-section">
+            <div className="claw-tool-call-section-label claw-tool-call-error-label">Error</div>
+            <pre className="claw-tool-call-output claw-tool-call-error-output">{toolCall.error}</pre>
           </div>
         </div>
       )}
@@ -590,25 +590,25 @@ const VaultInfoToolCall: React.FC<{ toolCall: ToolCallInfo }> = memo(({ toolCall
   const visibleLines = isExpanded ? lines : lines.slice(0, MAX_INFO_PREVIEW_LINES);
 
   return (
-    <div className={`pi-tool-call ${toolCall.error ? "pi-tool-call-error" : ""}`}>
-      <div className="pi-tool-call-header pi-tool-call-header-static">
-        <span className="pi-tool-call-icon">{getToolIcon("vault_info")}</span>
-        <span className="pi-tool-call-name">{toolCall.displayName}</span>
-        <span className="pi-tool-call-args-brief" title={argsDisplay}>
+    <div className={`claw-tool-call ${toolCall.error ? "claw-tool-call-error" : ""}`}>
+      <div className="claw-tool-call-header claw-tool-call-header-static">
+        <span className="claw-tool-call-icon">{getToolIcon("vault_info")}</span>
+        <span className="claw-tool-call-name">{toolCall.displayName}</span>
+        <span className="claw-tool-call-args-brief" title={argsDisplay}>
           {argsDisplay}
         </span>
-        <span className={`pi-tool-call-status ${status.dotClass}`}>
-          {toolCall.isExecuting && <span className="pi-agent-spinner" />}
+        <span className={`claw-tool-call-status ${status.dotClass}`}>
+          {toolCall.isExecuting && <span className="claw-spinner" />}
           {status.label}
         </span>
       </div>
 
       {lines.length > 0 && !toolCall.isExecuting && (
-        <div className="pi-tool-call-inline-preview">
-          <pre className="pi-tool-call-preview-code">{visibleLines.join("\n")}</pre>
+        <div className="claw-tool-call-inline-preview">
+          <pre className="claw-tool-call-preview-code">{visibleLines.join("\n")}</pre>
           {hasMore && (
             <button
-              className="pi-tool-call-diff-toggle"
+              className="claw-tool-call-diff-toggle"
               onClick={(e) => {
                 e.stopPropagation();
                 setIsExpanded(!isExpanded);
@@ -621,10 +621,10 @@ const VaultInfoToolCall: React.FC<{ toolCall: ToolCallInfo }> = memo(({ toolCall
       )}
 
       {toolCall.error && (
-        <div className="pi-tool-call-body">
-          <div className="pi-tool-call-section">
-            <div className="pi-tool-call-section-label pi-tool-call-error-label">Error</div>
-            <pre className="pi-tool-call-output pi-tool-call-error-output">{toolCall.error}</pre>
+        <div className="claw-tool-call-body">
+          <div className="claw-tool-call-section">
+            <div className="claw-tool-call-section-label claw-tool-call-error-label">Error</div>
+            <pre className="claw-tool-call-output claw-tool-call-error-output">{toolCall.error}</pre>
           </div>
         </div>
       )}
@@ -657,32 +657,32 @@ const BashToolCall: React.FC<{ toolCall: ToolCallInfo }> = memo(({ toolCall }) =
   }, [toolCall.result, toolCall.isExecuting]);
 
   return (
-    <div className={`pi-tool-call ${toolCall.error ? "pi-tool-call-error" : ""}`}>
+    <div className={`claw-tool-call ${toolCall.error ? "claw-tool-call-error" : ""}`}>
       {/* Header with status only */}
-      <div className="pi-tool-call-header pi-tool-call-header-static">
-        <span className="pi-tool-call-icon">{getToolIcon("bash")}</span>
-        <span className="pi-tool-call-name">{toolCall.displayName}</span>
-        <span className={`pi-tool-call-status ${status.dotClass}`}>
-          {toolCall.isExecuting && <span className="pi-agent-spinner" />}
+      <div className="claw-tool-call-header claw-tool-call-header-static">
+        <span className="claw-tool-call-icon">{getToolIcon("bash")}</span>
+        <span className="claw-tool-call-name">{toolCall.displayName}</span>
+        <span className={`claw-tool-call-status ${status.dotClass}`}>
+          {toolCall.isExecuting && <span className="claw-spinner" />}
           {status.label}
         </span>
       </div>
 
       {/* Command block — always visible, full content, highlighted */}
       {command && (
-        <div className="pi-tool-call-bash-command">
-          <pre className="pi-tool-call-bash-command-code">
-            <span className="pi-tool-call-bash-prompt">$</span> {command}
+        <div className="claw-tool-call-bash-command">
+          <pre className="claw-tool-call-bash-command-code">
+            <span className="claw-tool-call-bash-prompt">$</span> {command}
           </pre>
         </div>
       )}
 
       {/* Output — last 5 lines, expandable */}
       {(output || toolCall.isExecuting) && (
-        <div className="pi-tool-call-bash-output-section">
+        <div className="claw-tool-call-bash-output-section">
           {hasMoreOutput && !isOutputExpanded && (
             <button
-              className="pi-tool-call-diff-toggle"
+              className="claw-tool-call-diff-toggle"
               onClick={() => setIsOutputExpanded(true)}
             >
               Show {outputLines.length - MAX_BASH_OUTPUT_LINES} more lines above
@@ -690,13 +690,13 @@ const BashToolCall: React.FC<{ toolCall: ToolCallInfo }> = memo(({ toolCall }) =
           )}
           <pre
             ref={outputRef}
-            className="pi-tool-call-bash-output"
+            className="claw-tool-call-bash-output"
           >
             {toolCall.isExecuting && !output ? "(waiting...)" : visibleOutputLines.join("\n")}
           </pre>
           {isOutputExpanded && hasMoreOutput && (
             <button
-              className="pi-tool-call-diff-toggle"
+              className="claw-tool-call-diff-toggle"
               onClick={() => setIsOutputExpanded(false)}
             >
               Show less
@@ -706,10 +706,10 @@ const BashToolCall: React.FC<{ toolCall: ToolCallInfo }> = memo(({ toolCall }) =
       )}
 
       {toolCall.error && (
-        <div className="pi-tool-call-body">
-          <div className="pi-tool-call-section">
-            <div className="pi-tool-call-section-label pi-tool-call-error-label">Error</div>
-            <pre className="pi-tool-call-output pi-tool-call-error-output">{toolCall.error}</pre>
+        <div className="claw-tool-call-body">
+          <div className="claw-tool-call-section">
+            <div className="claw-tool-call-section-label claw-tool-call-error-label">Error</div>
+            <pre className="claw-tool-call-output claw-tool-call-error-output">{toolCall.error}</pre>
           </div>
         </div>
       )}
@@ -730,43 +730,43 @@ const GenericToolCall: React.FC<{ toolCall: ToolCallInfo }> = memo(({ toolCall }
   }, []);
 
   return (
-    <div className={`pi-tool-call ${toolCall.error ? "pi-tool-call-error" : ""}`}>
-      <button className="pi-tool-call-header" onClick={toggleExpand} aria-expanded={isExpanded}>
+    <div className={`claw-tool-call ${toolCall.error ? "claw-tool-call-error" : ""}`}>
+      <button className="claw-tool-call-header" onClick={toggleExpand} aria-expanded={isExpanded}>
         <ChevronRightIcon
           size={12}
-          className={`pi-tool-call-chevron ${isExpanded ? "expanded" : ""}`}
+          className={`claw-tool-call-chevron ${isExpanded ? "expanded" : ""}`}
         />
-        <span className="pi-tool-call-icon">{getToolIcon(toolCall.toolName)}</span>
-        <span className="pi-tool-call-name">{toolCall.displayName}</span>
+        <span className="claw-tool-call-icon">{getToolIcon(toolCall.toolName)}</span>
+        <span className="claw-tool-call-name">{toolCall.displayName}</span>
         {argsDisplay && (
-          <span className="pi-tool-call-args-brief" title={argsDisplay}>
+          <span className="claw-tool-call-args-brief" title={argsDisplay}>
             {argsDisplay.length > 50 ? argsDisplay.slice(0, 50) + "..." : argsDisplay}
           </span>
         )}
-        <span className={`pi-tool-call-status ${status.dotClass}`}>
-          {toolCall.isExecuting && <span className="pi-agent-spinner" />}
+        <span className={`claw-tool-call-status ${status.dotClass}`}>
+          {toolCall.isExecuting && <span className="claw-spinner" />}
           {status.label}
         </span>
       </button>
 
       {isExpanded && (
-        <div className="pi-tool-call-body">
+        <div className="claw-tool-call-body">
           {Object.keys(toolCall.args).length > 0 && (
-            <div className="pi-tool-call-section">
-              <div className="pi-tool-call-section-label">Arguments</div>
-              <pre className="pi-tool-call-code">{JSON.stringify(toolCall.args, null, 2)}</pre>
+            <div className="claw-tool-call-section">
+              <div className="claw-tool-call-section-label">Arguments</div>
+              <pre className="claw-tool-call-code">{JSON.stringify(toolCall.args, null, 2)}</pre>
             </div>
           )}
           {toolCall.result && (
-            <div className="pi-tool-call-section">
-              <div className="pi-tool-call-section-label">Result</div>
-              <pre className="pi-tool-call-output">{toolCall.result}</pre>
+            <div className="claw-tool-call-section">
+              <div className="claw-tool-call-section-label">Result</div>
+              <pre className="claw-tool-call-output">{toolCall.result}</pre>
             </div>
           )}
           {toolCall.error && (
-            <div className="pi-tool-call-section">
-              <div className="pi-tool-call-section-label pi-tool-call-error-label">Error</div>
-              <pre className="pi-tool-call-output pi-tool-call-error-output">{toolCall.error}</pre>
+            <div className="claw-tool-call-section">
+              <div className="claw-tool-call-section-label claw-tool-call-error-label">Error</div>
+              <pre className="claw-tool-call-output claw-tool-call-error-output">{toolCall.error}</pre>
             </div>
           )}
         </div>
@@ -845,7 +845,7 @@ export const ToolCallBanner: React.FC<ToolCallBannerProps> = memo(
     if (!toolCalls || toolCalls.length === 0) return null;
 
     return (
-      <div className="pi-tool-calls">
+      <div className="claw-tool-calls">
         {toolCalls.map((tc) => (
           <SingleToolCall key={tc.id} toolCall={tc} app={app} />
         ))}

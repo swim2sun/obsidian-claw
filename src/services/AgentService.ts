@@ -11,7 +11,7 @@
  */
 
 import { App, Platform } from "obsidian";
-import type { PiAgentSettings, AntigravityCredentials } from "@/types";
+import type { ClawSettings, AntigravityCredentials } from "@/types";
 import type { ToolDefinition, ToolResult } from "@/tools/types";
 import { createTools, type CreateToolsOptions } from "@/tools/index";
 import { LLMService } from "@/services/LLMService";
@@ -46,7 +46,7 @@ export interface AgentResult {
 }
 
 export class AgentService {
-  private settings: PiAgentSettings;
+  private settings: ClawSettings;
   private app: App;
   private llmService: LLMService;
   private tools: ToolDefinition[] = [];
@@ -56,7 +56,7 @@ export class AgentService {
   private compactionSummary?: string;
 
   constructor(
-    settings: PiAgentSettings,
+    settings: ClawSettings,
     app: App,
     listener: AgentEventListener,
     skills: Skill[] = [],

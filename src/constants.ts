@@ -1,11 +1,11 @@
-export const CHAT_VIEWTYPE = "pi-agent-chat-view";
-export const PLUGIN_ID = "pi-agent";
-export const PLUGIN_NAME = "Pi Agent";
+export const CHAT_VIEWTYPE = "claw-chat-view";
+export const PLUGIN_ID = "claw";
+export const PLUGIN_NAME = "Claw";
 
 export const USER_SENDER = "user";
 export const AI_SENDER = "assistant";
 
-export const DEFAULT_SYSTEM_PROMPT = `You are Pi Agent, an AI assistant embedded in Obsidian.
+export const DEFAULT_SYSTEM_PROMPT = `You are Claw, an AI assistant embedded in Obsidian.
 
 ## Tools
 You have access to tools that let you interact with the user's vault and system:
@@ -36,9 +36,9 @@ When the user asks about their notes, vault structure, tags, or links:
 Current working directory: {{cwd}}`;
 
 export const EVENT_NAMES = {
-  CHAT_MESSAGE: "pi-agent:chat-message",
-  STOP_GENERATION: "pi-agent:stop-generation",
-  NEW_CHAT: "pi-agent:new-chat",
+  CHAT_MESSAGE: "claw:chat-message",
+  STOP_GENERATION: "claw:stop-generation",
+  NEW_CHAT: "claw:new-chat",
 } as const;
 
 // ─── Available Models per Provider ─────────────────────────────────────

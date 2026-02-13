@@ -1,7 +1,7 @@
 {
-  "name": "obsidian-pi-agent",
+  "name": "obsidian-claw",
   "version": "0.1.0",
-  "description": "An AI coding agent powered by pi-coding-agent for Obsidian",
+  "description": "An AI coding agent for Obsidian",
   "main": "main.js",
   "scripts": {
     "dev": "npm-run-all --parallel dev:*",

@@ -1,5 +1,5 @@
 /**
- * Tool system types — inspired by pi-agent-core's AgentTool interface.
+ * Tool system types — inspired by pi-agent-core's AgentTool interface (design reference only).
  *
  * Each tool has:
  * - A JSON Schema for parameters (used in function calling)

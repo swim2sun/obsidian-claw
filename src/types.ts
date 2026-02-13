@@ -34,13 +34,13 @@ export interface AntigravityCredentials {
 
 /**
  * Bash confirmation mode:
- * - "off"    — never confirm, execute immediately (pi-mono style)
+ * - "off"    — never confirm, execute immediately
  * - "smart"  — only confirm potentially dangerous commands, auto-approve safe ones
  * - "always" — confirm every bash command before execution
  */
 export type BashConfirmMode = "off" | "smart" | "always";
 
-export interface PiAgentSettings {
+export interface ClawSettings {
   // LLM Provider settings
   provider: string;
   modelId: string;
@@ -72,7 +72,7 @@ export interface PiAgentSettings {
   showToolResults: boolean;
 }
 
-export const DEFAULT_SETTINGS: PiAgentSettings = {
+export const DEFAULT_SETTINGS: ClawSettings = {
   provider: "antigravity",
   modelId: "gemini-2.5-pro",
   apiKey: "",

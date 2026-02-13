@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { PiAgentSettings } from "@/types";
+import type { ClawSettings } from "@/types";
 import type { SessionSummary } from "@/services/SessionStore";
 
 // ─── Icons ────────────────────────────────────────────────────────────────
@@ -59,7 +59,7 @@ const PencilSmallIcon: React.FC = () => (
 // ─── Component ────────────────────────────────────────────────────────────
 
 interface ChatControlsProps {
-  settings: PiAgentSettings;
+  settings: ClawSettings;
   onNewChat: () => void;
   onExportChat: () => void;
   onLoadSession: (sessionId: string) => void;
@@ -176,9 +176,9 @@ export const ChatControls: React.FC<ChatControlsProps> = ({
   }, [currentSessionId, sessions]);
 
   return (
-    <div className="pi-agent-controls" ref={panelRef}>
+    <div className="claw-controls" ref={panelRef}>
       {/* Left: current session title */}
-      <div className="pi-agent-controls-title" title={currentTitle}>
+      <div className="claw-controls-title" title={currentTitle}>
         {currentTitle}
       </div>
 
@@ -188,7 +188,7 @@ export const ChatControls: React.FC<ChatControlsProps> = ({
         {hasMessages && (
           <button
             onClick={onExportChat}
-            className="pi-agent-action-btn"
+            className="claw-action-btn"
             style={{ width: 28, height: 28 }}
             title="Export chat as note"
             aria-label="Export chat as note"
@@ -200,7 +200,7 @@ export const ChatControls: React.FC<ChatControlsProps> = ({
         {/* History */}
         <button
           onClick={() => setShowHistory(!showHistory)}
-          className={`pi-agent-action-btn ${showHistory ? "active" : ""}`}
+          className={`claw-action-btn ${showHistory ? "active" : ""}`}
           style={{ width: 28, height: 28 }}
           title="Chat History"
           aria-label="Chat History"
@@ -211,7 +211,7 @@ export const ChatControls: React.FC<ChatControlsProps> = ({
         {/* New Chat */}
         <button
           onClick={() => { onNewChat(); setShowHistory(false); }}
-          className="pi-agent-action-btn"
+          className="claw-action-btn"
           style={{ width: 28, height: 28 }}
           title="New Chat"
           aria-label="New Chat"
@@ -222,20 +222,20 @@ export const ChatControls: React.FC<ChatControlsProps> = ({
 
       {/* Session History Panel */}
       {showHistory && (
-        <div className="pi-agent-history-panel">
-          <div className="pi-agent-history-header">
+        <div className="claw-history-panel">
+          <div className="claw-history-header">
             <span>Chat History</span>
-            <span className="pi-agent-history-count">{sessions.length}</span>
+            <span className="claw-history-count">{sessions.length}</span>
           </div>
 
           {/* Search bar */}
           {sessions.length > 0 && (
-            <div className="pi-agent-history-search">
+            <div className="claw-history-search">
               <SearchIcon size={12} />
               <input
                 ref={searchInputRef}
                 type="text"
-                className="pi-agent-history-search-input"
+                className="claw-history-search-input"
                 placeholder="Search chats..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -244,29 +244,29 @@ export const ChatControls: React.FC<ChatControlsProps> = ({
           )}
 
           {sessions.length === 0 ? (
-            <div className="pi-agent-history-empty">
+            <div className="claw-history-empty">
               No previous chats
             </div>
           ) : filteredSessions.length === 0 ? (
-            <div className="pi-agent-history-empty">
+            <div className="claw-history-empty">
               No chats matching "{searchQuery}"
             </div>
           ) : (
-            <div className="pi-agent-history-list">
+            <div className="claw-history-list">
               {filteredSessions.map((session) => (
                 <div
                   key={session.id}
-                  className={`pi-agent-history-item ${
+                  className={`claw-history-item ${
                     session.id === currentSessionId ? "active" : ""
                   }`}
                   onClick={() => editingSessionId !== session.id && handleLoadSession(session.id)}
                 >
-                  <div className="pi-agent-history-item-content">
+                  <div className="claw-history-item-content">
                     {editingSessionId === session.id ? (
                       <input
                         ref={editInputRef}
                         type="text"
-                        className="pi-agent-history-rename-input"
+                        className="claw-history-rename-input"
                         value={editTitle}
                         onChange={(e) => setEditTitle(e.target.value)}
                         onKeyDown={(e) => {
@@ -277,18 +277,18 @@ export const ChatControls: React.FC<ChatControlsProps> = ({
                         onClick={(e) => e.stopPropagation()}
                       />
                     ) : (
-                      <span className="pi-agent-history-title">
+                      <span className="claw-history-title">
                         {session.title}
                       </span>
                     )}
-                    <span className="pi-agent-history-meta">
+                    <span className="claw-history-meta">
                       {formatTime(session.updatedAt)} · {session.messageCount} msg
                     </span>
                   </div>
-                  <div className="pi-agent-history-actions">
+                  <div className="claw-history-actions">
                     {editingSessionId !== session.id && (
                       <button
-                        className="pi-agent-history-action-btn"
+                        className="claw-history-action-btn"
                         onClick={(e) => handleStartRename(e, session)}
                         title="Rename session"
                         aria-label="Rename session"
@@ -297,7 +297,7 @@ export const ChatControls: React.FC<ChatControlsProps> = ({
                       </button>
                     )}
                     <button
-                      className="pi-agent-history-delete"
+                      className="claw-history-delete"
                       onClick={(e) => handleDeleteSession(e, session.id)}
                       title="Delete session"
                       aria-label="Delete session"

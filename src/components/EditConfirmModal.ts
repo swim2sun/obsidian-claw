@@ -32,28 +32,28 @@ export class EditConfirmModal extends Modal {
   onOpen() {
     const { contentEl } = this;
     contentEl.empty();
-    contentEl.addClass("pi-edit-confirm-modal");
+    contentEl.addClass("claw-edit-confirm-modal");
 
     // Title
     contentEl.createEl("h3", {
       text: "Edit File Confirmation",
-      cls: "pi-confirm-title",
+      cls: "claw-confirm-title",
     });
 
     // File path
     const pathEl = contentEl.createEl("div", {
-      cls: "pi-confirm-description",
+      cls: "claw-confirm-description",
     });
     pathEl.createEl("span", { text: "File: " });
     pathEl.createEl("code", { text: this.info.filePath });
 
     // Diff display
     const diffContainer = contentEl.createEl("div", {
-      cls: "pi-edit-confirm-diff",
+      cls: "claw-edit-confirm-diff",
     });
 
     const diffPre = diffContainer.createEl("pre", {
-      cls: "pi-tool-call-output pi-tool-call-diff",
+      cls: "claw-tool-call-output claw-tool-call-diff",
     });
 
     // Render diff lines with coloring
@@ -61,13 +61,13 @@ export class EditConfirmModal extends Modal {
     for (const line of lines) {
       const span = document.createElement("span");
       if (line.startsWith("---") || line.startsWith("+++")) {
-        span.className = "pi-diff-header";
+        span.className = "claw-diff-header";
       } else if (line.startsWith("@@")) {
-        span.className = "pi-diff-hunk";
+        span.className = "claw-diff-hunk";
       } else if (line.startsWith("-")) {
-        span.className = "pi-diff-removed";
+        span.className = "claw-diff-removed";
       } else if (line.startsWith("+")) {
-        span.className = "pi-diff-added";
+        span.className = "claw-diff-added";
       }
       span.textContent = line;
       diffPre.appendChild(span);
@@ -77,7 +77,7 @@ export class EditConfirmModal extends Modal {
     // Info text
     contentEl.createEl("p", {
       text: "Review the changes above. Accept to apply, Reject to skip this edit.",
-      cls: "pi-confirm-description",
+      cls: "claw-confirm-description",
     });
 
     // Buttons

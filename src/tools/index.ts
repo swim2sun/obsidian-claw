@@ -11,13 +11,13 @@ import { createEditTool, type EditToolOptions } from "./editTool";
 import { createBashTool, type BashToolOptions } from "./bashTool";
 import { createVaultSearchTool } from "./vaultSearchTool";
 import { createVaultInfoTool } from "./vaultInfoTool";
-import type { PiAgentSettings } from "@/types";
+import type { ClawSettings } from "@/types";
 
 export { type ToolDefinition, type ToolCall, type ToolCallStatus, type ToolResult } from "./types";
 
 export interface CreateToolsOptions {
   cwd: string;
-  settings: PiAgentSettings;
+  settings: ClawSettings;
   app: App;
   /** Hook called to request user confirmation for bash commands */
   requestBashConfirmation?: (command: string) => Promise<boolean>;

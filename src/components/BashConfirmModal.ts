@@ -25,18 +25,18 @@ export class BashConfirmModal extends Modal {
     // Title
     contentEl.createEl("h3", {
       text: "Bash Command Confirmation",
-      cls: "pi-confirm-title",
+      cls: "claw-confirm-title",
     });
 
     // Description
     contentEl.createEl("p", {
-      text: "Pi Agent wants to execute the following command:",
-      cls: "pi-confirm-description",
+      text: "Claw wants to execute the following command:",
+      cls: "claw-confirm-description",
     });
 
     // Command display
     const codeBlock = contentEl.createEl("pre", {
-      cls: "pi-confirm-command",
+      cls: "claw-confirm-command",
     });
     codeBlock.createEl("code", {
       text: this.command,
@@ -45,7 +45,7 @@ export class BashConfirmModal extends Modal {
     // Warning
     contentEl.createEl("p", {
       text: "⚠️ Make sure you trust this command before approving.",
-      cls: "pi-confirm-warning",
+      cls: "claw-confirm-warning",
     });
 
     // Buttons

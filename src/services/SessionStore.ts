@@ -1,7 +1,7 @@
 /**
  * SessionStore — persists chat sessions to the Obsidian vault.
  *
- * Sessions are stored as JSON files in <vault>/.pi/sessions/.
+ * Sessions are stored as JSON files in <vault>/.claw/sessions/.
  * Each session has a unique ID, title, timestamps, and full conversation history.
  */
 
@@ -36,8 +36,8 @@ export interface SessionSummary {
 
 // ─── Constants ────────────────────────────────────────────────────────────
 
-const SESSIONS_DIR = ".pi/sessions";
-const INDEX_FILE = ".pi/sessions/_index.json";
+const SESSIONS_DIR = ".claw/sessions";
+const INDEX_FILE = ".claw/sessions/_index.json";
 const MAX_SESSIONS = 100;
 
 // ─── SessionStore ─────────────────────────────────────────────────────────

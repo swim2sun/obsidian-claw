@@ -3,15 +3,15 @@ import * as React from "react";
 import { createRoot, Root } from "react-dom/client";
 import { CHAT_VIEWTYPE, PLUGIN_NAME } from "@/constants";
 import { Chat } from "@/components/Chat";
-import type PiAgentPlugin from "@/main";
+import type ClawPlugin from "@/main";
 
-export class PiAgentView extends ItemView {
+export class ClawView extends ItemView {
   private root: Root | null = null;
-  private plugin: PiAgentPlugin;
+  private plugin: ClawPlugin;
   private keyboardObserver: MutationObserver | null = null;
   private lastDrawerEl: HTMLElement | null = null;
 
-  constructor(leaf: WorkspaceLeaf, plugin: PiAgentPlugin) {
+  constructor(leaf: WorkspaceLeaf, plugin: ClawPlugin) {
     super(leaf);
     this.plugin = plugin;
   }
@@ -35,7 +35,7 @@ export class PiAgentView extends ItemView {
   async onOpen(): Promise<void> {
     const container = this.containerEl.children[1];
     container.empty();
-    container.addClass("pi-agent-container");
+    container.addClass("claw-container");
 
     this.root = createRoot(container);
     this.root.render(
@@ -52,7 +52,7 @@ export class PiAgentView extends ItemView {
     this.keyboardObserver?.disconnect();
     this.keyboardObserver = null;
 
-    this.lastDrawerEl?.classList.remove("pi-agent-keyboard-open");
+    this.lastDrawerEl?.classList.remove("claw-keyboard-open");
     this.lastDrawerEl = null;
 
     if (this.root) {
@@ -80,7 +80,7 @@ export class PiAgentView extends ItemView {
 
       // If view moved out of its previous drawer, clean up
       if (this.lastDrawerEl && this.lastDrawerEl !== drawer) {
-        this.lastDrawerEl.classList.remove("pi-agent-keyboard-open");
+        this.lastDrawerEl.classList.remove("claw-keyboard-open");
       }
       this.lastDrawerEl = drawer;
 
@@ -94,7 +94,7 @@ export class PiAgentView extends ItemView {
           "0"
       );
       drawer.classList.toggle(
-        "pi-agent-keyboard-open",
+        "claw-keyboard-open",
         isActive && kbHeight > 0
       );
     };

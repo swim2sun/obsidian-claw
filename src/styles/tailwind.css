@@ -2,7 +2,7 @@
 @import "tailwindcss/components";
 @import "tailwindcss/utilities";
 
-/* ─── Pi Agent Plugin CSS ─────────────────────────────────────────────── */
+/* ─── Claw Plugin CSS ─────────────────────────────────────────────────── */
 
 /* Ensure Radix popovers render above Obsidian UI */
 [data-radix-popper-content-wrapper] {
@@ -11,7 +11,7 @@
 
 /* ─── Chat Layout ──────────────────────────────────────────────────────── */
 
-.pi-agent-chat {
+.claw-chat {
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -19,7 +19,7 @@
 }
 
 /* Messages scrollable area */
-.pi-agent-messages {
+.claw-messages {
   flex: 1;
   overflow-y: auto;
   scroll-behavior: smooth;
@@ -28,11 +28,11 @@
 
 /* ─── Input Area ───────────────────────────────────────────────────────── */
 
-.pi-agent-input {
+.claw-input {
   padding: 10px 12px 8px;
 }
 
-.pi-agent-input-container {
+.claw-input-container {
   position: relative;
   border: 1px solid var(--background-modifier-border);
   border-radius: 12px;
@@ -40,19 +40,19 @@
   transition: border-color 0.15s ease, border-style 0.15s ease;
 }
 
-.pi-agent-input-container:focus-within {
+.claw-input-container:focus-within {
   border-color: var(--background-modifier-border);
   box-shadow: none;
   outline: none;
 }
 
-.pi-agent-input-container.drag-over {
+.claw-input-container.drag-over {
   border-color: var(--interactive-accent);
   border-style: dashed;
   background-color: color-mix(in srgb, var(--interactive-accent) 5%, var(--background-primary));
 }
 
-.pi-agent-drop-overlay {
+.claw-drop-overlay {
   position: absolute;
   inset: 0;
   display: flex;
@@ -66,7 +66,7 @@
 }
 
 /* Auto-include active note indicator */
-.pi-agent-auto-context-tag {
+.claw-auto-context-tag {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -81,20 +81,20 @@
   max-width: calc(100% - 24px);
 }
 
-.pi-agent-auto-context-tag svg {
+.claw-auto-context-tag svg {
   flex-shrink: 0;
   color: var(--interactive-accent);
   opacity: 0.7;
 }
 
-.pi-agent-auto-context-name {
+.claw-auto-context-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--text-normal);
 }
 
-.pi-agent-auto-context-badge {
+.claw-auto-context-badge {
   flex-shrink: 0;
   font-size: 9px;
   text-transform: uppercase;
@@ -104,7 +104,7 @@
   font-weight: 600;
 }
 
-.pi-agent-auto-context-close {
+.claw-auto-context-close {
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -121,12 +121,12 @@
   transition: color 0.15s, background-color 0.15s;
 }
 
-.pi-agent-auto-context-close:hover {
+.claw-auto-context-close:hover {
   color: var(--text-normal);
   background-color: color-mix(in srgb, var(--interactive-accent) 15%, transparent);
 }
 
-.pi-agent-textarea {
+.claw-textarea {
   display: block;
   width: 100%;
   border: none;
@@ -142,32 +142,32 @@
   line-height: 1.6;
 }
 
-.pi-agent-textarea:hover,
-.pi-agent-textarea:focus,
-.pi-agent-textarea:focus-within,
-.pi-agent-textarea:active {
+.claw-textarea:hover,
+.claw-textarea:focus,
+.claw-textarea:focus-within,
+.claw-textarea:active {
   border: none !important;
   outline: none !important;
   box-shadow: none !important;
   background-color: transparent !important;
 }
 
-.pi-agent-input-container:hover {
+.claw-input-container:hover {
   background-color: var(--background-primary) !important;
   border-color: var(--background-modifier-border);
   box-shadow: none;
 }
 
 /* Reduce top padding when auto-context tag is shown above */
-.pi-agent-auto-context-tag + .pi-agent-textarea {
+.claw-auto-context-tag + .claw-textarea {
   padding-top: 6px;
 }
 
-.pi-agent-textarea::placeholder {
+.claw-textarea::placeholder {
   color: var(--text-faint);
 }
 
-.pi-agent-input-footer {
+.claw-input-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -175,7 +175,7 @@
   min-height: 32px;
 }
 
-.pi-agent-input-footer-left {
+.claw-input-footer-left {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -184,11 +184,11 @@
 }
 
 /* Model selector button in input footer */
-.pi-agent-footer-model-wrap {
+.claw-footer-model-wrap {
   position: relative;
 }
 
-.pi-agent-footer-model-btn {
+.claw-footer-model-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -209,29 +209,29 @@
   height: 28px;
 }
 
-.pi-agent-footer-model-btn:hover {
+.claw-footer-model-btn:hover {
   background-color: color-mix(in srgb, var(--text-muted) 22%, var(--background-secondary));
   color: #a0a0a0;
 }
 
-.pi-agent-footer-model-btn .pi-agent-model-icon {
+.claw-footer-model-btn .claw-model-icon {
   flex-shrink: 0;
   opacity: 0.8;
 }
 
-.pi-agent-footer-model-btn .pi-agent-model-name {
+.claw-footer-model-btn .claw-model-name {
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.pi-agent-footer-model-btn svg:last-child {
+.claw-footer-model-btn svg:last-child {
   opacity: 0.6;
   flex-shrink: 0;
   margin-left: -1px;
 }
 
 /* Model picker as overlay above input container */
-.pi-agent-model-picker-overlay {
+.claw-model-picker-overlay {
   position: absolute;
   bottom: calc(100% - 8px);
   left: 8px;
@@ -248,7 +248,7 @@
 }
 
 /* Action button in input footer (image, etc.) — plain icon style like Cursor */
-.pi-agent-footer-action-btn {
+.claw-footer-action-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -274,25 +274,25 @@
   box-shadow: none !important;
 }
 
-.pi-agent-footer-action-btn svg {
+.claw-footer-action-btn svg {
   display: block;
   flex-shrink: 0;
 }
 
-.pi-agent-footer-action-btn:hover {
+.claw-footer-action-btn:hover {
   background: none;
   color: var(--text-normal);
 }
 
 /* Image thumbnails in input area */
-.pi-agent-image-thumbnails {
+.claw-image-thumbnails {
   display: flex;
   gap: 8px;
   padding: 8px 12px 0 12px;
   flex-wrap: wrap;
 }
 
-.pi-agent-image-thumb {
+.claw-image-thumb {
   position: relative;
   width: 56px;
   height: 56px;
@@ -302,17 +302,17 @@
   overflow: visible;
 }
 
-.pi-agent-image-thumb img {
+.claw-image-thumb img {
   border-radius: 5px;
 }
 
-.pi-agent-image-thumb img {
+.claw-image-thumb img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.pi-agent-image-thumb-remove {
+.claw-image-thumb-remove {
   position: absolute;
   top: -4px;
   right: -4px;
@@ -332,29 +332,29 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
 }
 
-.pi-agent-image-thumb-remove svg {
+.claw-image-thumb-remove svg {
   display: block;
   flex-shrink: 0;
 }
 
-.pi-agent-image-thumb-remove:hover {
+.claw-image-thumb-remove:hover {
   color: var(--text-error);
   background: var(--background-primary);
 }
 
-.pi-agent-image-thumb:hover .pi-agent-image-thumb-remove {
+.claw-image-thumb:hover .claw-image-thumb-remove {
   opacity: 1;
 }
 
 /* Images displayed in chat messages */
-.pi-agent-message-images {
+.claw-message-images {
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
   margin-top: 6px;
 }
 
-.pi-agent-message-image {
+.claw-message-image {
   max-width: 200px;
   max-height: 200px;
   border-radius: 6px;
@@ -362,7 +362,7 @@
   object-fit: contain;
 }
 
-.pi-agent-input-hint-text {
+.claw-input-hint-text {
   font-size: var(--font-smallest);
   color: var(--text-faint);
   white-space: nowrap;
@@ -370,7 +370,7 @@
 }
 
 /* Right side of footer */
-.pi-agent-input-footer-right {
+.claw-input-footer-right {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -379,7 +379,7 @@
 
 /* ─── Context Window Usage Indicator ──────────────────────────────────── */
 
-.pi-agent-context-indicator {
+.claw-context-indicator {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -387,7 +387,7 @@
   cursor: default;
 }
 
-.pi-agent-context-bar {
+.claw-context-bar {
   width: 32px;
   height: 3px;
   background-color: var(--background-modifier-border);
@@ -396,37 +396,37 @@
   flex-shrink: 0;
 }
 
-.pi-agent-context-bar-fill {
+.claw-context-bar-fill {
   height: 100%;
   border-radius: 2px;
   background-color: var(--text-faint);
   transition: width 0.3s ease, background-color 0.3s ease;
 }
 
-.pi-agent-context-text {
+.claw-context-text {
   font-size: 10px;
   color: var(--text-faint);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
-.pi-agent-context-indicator.moderate .pi-agent-context-bar-fill {
+.claw-context-indicator.moderate .claw-context-bar-fill {
   background-color: var(--text-warning, #e5a50a);
 }
 
-.pi-agent-context-indicator.moderate .pi-agent-context-text {
+.claw-context-indicator.moderate .claw-context-text {
   color: var(--text-warning, #e5a50a);
 }
 
-.pi-agent-context-indicator.warning .pi-agent-context-bar-fill {
+.claw-context-indicator.warning .claw-context-bar-fill {
   background-color: var(--text-error);
 }
 
-.pi-agent-context-indicator.warning .pi-agent-context-text {
+.claw-context-indicator.warning .claw-context-text {
   color: var(--text-error);
 }
 
-.pi-agent-input-status {
+.claw-input-status {
   font-size: var(--font-smallest);
   color: var(--text-faint);
   overflow: hidden;
@@ -435,7 +435,7 @@
   max-width: calc(100% - 36px);
 }
 
-.pi-agent-send-btn {
+.claw-send-btn {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -451,32 +451,32 @@
   transition: background-color 0.15s ease, opacity 0.15s ease;
 }
 
-.pi-agent-send-btn:hover {
+.claw-send-btn:hover {
   background-color: var(--interactive-accent-hover);
 }
 
-.pi-agent-send-btn:disabled {
+.claw-send-btn:disabled {
   opacity: 0.35;
   cursor: default;
 }
 
-.pi-agent-send-btn.stop {
+.claw-send-btn.stop {
   background-color: var(--text-error);
 }
 
-.pi-agent-send-btn.stop:hover {
+.claw-send-btn.stop:hover {
   opacity: 0.85;
 }
 
 /* ─── Single Message Container ─────────────────────────────────────────── */
 
-.pi-agent-message {
+.claw-message {
   padding: 8px 12px;
   margin: 0 4px 2px;
 }
 
 /* User message — bordered card style (like obsidian-copilot) */
-.pi-agent-message-user {
+.claw-message-user {
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-m);
   background-color: var(--background-modifier-hover);
@@ -485,7 +485,7 @@
 }
 
 /* Assistant message — clean, no border */
-.pi-agent-message-assistant {
+.claw-message-assistant {
   background-color: transparent;
   border-radius: 0;
   margin-bottom: 4px;
@@ -493,7 +493,7 @@
 
 /* ─── Message Content (Markdown rendered) ──────────────────────────────── */
 
-.pi-agent-message-content {
+.claw-message-content {
   word-wrap: break-word;
   overflow-wrap: break-word;
   word-break: break-word;
@@ -501,22 +501,22 @@
   font-size: calc(var(--font-text-size) - 2px);
 }
 
-.pi-agent-message-content p {
+.claw-message-content p {
   margin-top: 0;
   margin-bottom: 0.25em;
 }
 
-.pi-agent-message-content p:last-child {
+.claw-message-content p:last-child {
   margin-bottom: 0;
 }
 
-.pi-agent-message-content table {
+.claw-message-content table {
   margin-top: 12px;
   margin-bottom: 12px;
 }
 
 /* Inline code */
-.pi-agent-message-content code {
+.claw-message-content code {
   background-color: var(--code-background);
   padding: 2px 4px;
   border-radius: 3px;
@@ -525,7 +525,7 @@
 }
 
 /* Code blocks */
-.pi-agent-message-content pre {
+.claw-message-content pre {
   background-color: var(--background-primary-alt);
   border-radius: var(--radius-s);
   padding: 10px;
@@ -534,7 +534,7 @@
   margin: 8px 0;
 }
 
-.pi-agent-message-content pre code {
+.claw-message-content pre code {
   background-color: transparent;
   padding: 0;
   color: var(--code-normal);
@@ -547,7 +547,7 @@
 }
 
 /* Copy button inside code blocks */
-.pi-agent-message-content pre .copy-code-button {
+.claw-message-content pre .copy-code-button {
   position: absolute;
   top: 0;
   right: 0;
@@ -561,28 +561,28 @@
   opacity: 0;
 }
 
-.pi-agent-message-content pre:hover .copy-code-button {
+.claw-message-content pre:hover .copy-code-button {
   opacity: 1;
 }
 
-.pi-agent-message-content pre .copy-code-button:hover {
+.claw-message-content pre .copy-code-button:hover {
   background-color: var(--background-modifier-hover);
   color: var(--text-normal);
 }
 
 /* Lists */
-.pi-agent-message-content ul,
-.pi-agent-message-content ol {
+.claw-message-content ul,
+.claw-message-content ol {
   padding-left: 20px;
   margin: 6px 0;
 }
 
-.pi-agent-message-content li {
+.claw-message-content li {
   margin-bottom: 2px;
 }
 
 /* Blockquote */
-.pi-agent-message-content blockquote {
+.claw-message-content blockquote {
   border-left: 3px solid var(--interactive-accent);
   margin: 8px 0;
   padding: 4px 12px;
@@ -590,29 +590,29 @@
 }
 
 /* Headings in messages */
-.pi-agent-message-content h1,
-.pi-agent-message-content h2,
-.pi-agent-message-content h3,
-.pi-agent-message-content h4,
-.pi-agent-message-content h5,
-.pi-agent-message-content h6 {
+.claw-message-content h1,
+.claw-message-content h2,
+.claw-message-content h3,
+.claw-message-content h4,
+.claw-message-content h5,
+.claw-message-content h6 {
   margin-top: 12px;
   margin-bottom: 4px;
 }
 
-.pi-agent-message-content h1 { font-size: 1.3em; }
-.pi-agent-message-content h2 { font-size: 1.2em; }
-.pi-agent-message-content h3 { font-size: 1.1em; }
+.claw-message-content h1 { font-size: 1.3em; }
+.claw-message-content h2 { font-size: 1.2em; }
+.claw-message-content h3 { font-size: 1.1em; }
 
 /* Horizontal rule */
-.pi-agent-message-content hr {
+.claw-message-content hr {
   border: none;
   border-top: 1px solid var(--background-modifier-border);
   margin: 12px 0;
 }
 
 /* User message text (plain, no markdown) */
-.pi-agent-message-user-text {
+.claw-message-user-text {
   white-space: pre-wrap;
   word-break: break-word;
   font-size: calc(var(--font-text-size) - 2px);
@@ -621,7 +621,7 @@
 
 /* ─── Message Action Buttons ───────────────────────────────────────────── */
 
-.pi-agent-message-actions {
+.claw-message-actions {
   display: flex;
   gap: 2px;
   opacity: 0;
@@ -629,18 +629,18 @@
 }
 
 /* Show on hover (desktop only) */
-.pi-agent-message:hover .pi-agent-message-actions {
+.claw-message:hover .claw-message-actions {
   opacity: 1;
 }
 
 /* Always show on mobile */
 @media screen and (max-width: 768px) {
-  .pi-agent-message-actions {
+  .claw-message-actions {
     opacity: 1;
   }
 }
 
-.pi-agent-action-btn {
+.claw-action-btn {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -655,30 +655,30 @@
   transition: color 0.15s ease, background-color 0.15s ease;
 }
 
-.pi-agent-action-btn:hover {
+.claw-action-btn:hover {
   color: var(--text-normal);
   background-color: var(--background-modifier-hover);
 }
 
-.pi-agent-action-btn svg {
+.claw-action-btn svg {
   width: 14px;
   height: 14px;
 }
 
 /* Copied state */
-.pi-agent-action-btn.copied {
+.claw-action-btn.copied {
   color: var(--text-success);
 }
 
 /* ─── Edit Message ─────────────────────────────────────────────────────── */
 
-.pi-agent-edit-container {
+.claw-edit-container {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-.pi-agent-edit-textarea {
+.claw-edit-textarea {
   width: 100%;
   border: 1px solid var(--interactive-accent);
   border-radius: var(--radius-s);
@@ -694,13 +694,13 @@
   line-height: 1.5;
 }
 
-.pi-agent-edit-actions {
+.claw-edit-actions {
   display: flex;
   gap: 6px;
   justify-content: flex-end;
 }
 
-.pi-agent-edit-btn {
+.claw-edit-btn {
   padding: 4px 12px;
   border-radius: var(--radius-s);
   font-size: var(--font-ui-smaller);
@@ -711,24 +711,24 @@
   transition: background-color 0.15s, color 0.15s;
 }
 
-.pi-agent-edit-btn:hover {
+.claw-edit-btn:hover {
   background-color: var(--background-modifier-hover);
   color: var(--text-normal);
 }
 
-.pi-agent-edit-btn.primary {
+.claw-edit-btn.primary {
   background-color: var(--interactive-accent);
   color: var(--text-on-accent);
   border-color: var(--interactive-accent);
 }
 
-.pi-agent-edit-btn.primary:hover {
+.claw-edit-btn.primary:hover {
   background-color: var(--interactive-accent-hover);
 }
 
 /* ─── Empty State ──────────────────────────────────────────────────────── */
 
-.pi-agent-empty-state {
+.claw-empty-state {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -738,20 +738,20 @@
   gap: 12px;
 }
 
-.pi-agent-empty-icon {
+.claw-empty-icon {
   width: 48px;
   height: 48px;
   color: var(--text-faint);
   opacity: 0.5;
 }
 
-.pi-agent-empty-title {
+.claw-empty-title {
   font-size: var(--font-ui-medium);
   font-weight: var(--font-semibold);
   color: var(--text-muted);
 }
 
-.pi-agent-empty-subtitle {
+.claw-empty-subtitle {
   font-size: var(--font-ui-small);
   color: var(--text-faint);
   text-align: center;
@@ -761,7 +761,7 @@
 
 /* ─── Controls Bar ─────────────────────────────────────────────────────── */
 
-.pi-agent-controls {
+.claw-controls {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -771,7 +771,7 @@
   position: relative;
 }
 
-.pi-agent-controls-title {
+.claw-controls-title {
   flex: 1;
   min-width: 0;
   font-size: var(--font-ui-small);
@@ -783,14 +783,14 @@
   padding: 0 4px;
 }
 
-.pi-agent-action-btn.active {
+.claw-action-btn.active {
   color: var(--text-accent);
   background-color: var(--background-modifier-hover);
 }
 
 /* ─── History Panel ────────────────────────────────────────────────────── */
 
-.pi-agent-history-panel {
+.claw-history-panel {
   position: absolute;
   top: 100%;
   left: 0;
@@ -805,7 +805,7 @@
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
-.pi-agent-history-header {
+.claw-history-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -816,7 +816,7 @@
   border-bottom: 1px solid var(--background-modifier-border);
 }
 
-.pi-agent-history-count {
+.claw-history-count {
   background-color: var(--background-modifier-hover);
   padding: 0 6px;
   border-radius: 10px;
@@ -824,7 +824,7 @@
   font-weight: 500;
 }
 
-.pi-agent-history-search {
+.claw-history-search {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -833,7 +833,7 @@
   color: var(--text-faint);
 }
 
-.pi-agent-history-search-input {
+.claw-history-search-input {
   flex: 1;
   border: none;
   outline: none;
@@ -843,23 +843,23 @@
   padding: 2px 0;
 }
 
-.pi-agent-history-search-input::placeholder {
+.claw-history-search-input::placeholder {
   color: var(--text-faint);
 }
 
-.pi-agent-history-empty {
+.claw-history-empty {
   padding: 16px;
   text-align: center;
   font-size: var(--font-ui-small);
   color: var(--text-faint);
 }
 
-.pi-agent-history-list {
+.claw-history-list {
   overflow-y: auto;
   flex: 1;
 }
 
-.pi-agent-history-item {
+.claw-history-item {
   display: flex;
   align-items: center;
   padding: 6px 10px;
@@ -868,20 +868,20 @@
   gap: 6px;
 }
 
-.pi-agent-history-item:last-child {
+.claw-history-item:last-child {
   border-bottom: none;
 }
 
-.pi-agent-history-item:hover {
+.claw-history-item:hover {
   background-color: var(--background-modifier-hover);
 }
 
-.pi-agent-history-item.active {
+.claw-history-item.active {
   background-color: color-mix(in srgb, var(--interactive-accent) 10%, var(--background-secondary));
   border-left: 2px solid var(--interactive-accent);
 }
 
-.pi-agent-history-item-content {
+.claw-history-item-content {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -889,7 +889,7 @@
   gap: 1px;
 }
 
-.pi-agent-history-title {
+.claw-history-title {
   font-size: var(--font-ui-small);
   color: var(--text-normal);
   white-space: nowrap;
@@ -897,12 +897,12 @@
   text-overflow: ellipsis;
 }
 
-.pi-agent-history-meta {
+.claw-history-meta {
   font-size: var(--font-smallest);
   color: var(--text-faint);
 }
 
-.pi-agent-history-actions {
+.claw-history-actions {
   display: flex;
   gap: 2px;
   flex-shrink: 0;
@@ -910,12 +910,12 @@
   transition: opacity 0.15s;
 }
 
-.pi-agent-history-item:hover .pi-agent-history-actions {
+.claw-history-item:hover .claw-history-actions {
   opacity: 1;
 }
 
-.pi-agent-history-action-btn,
-.pi-agent-history-delete {
+.claw-history-action-btn,
+.claw-history-delete {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -929,17 +929,17 @@
   transition: color 0.15s, background-color 0.15s;
 }
 
-.pi-agent-history-action-btn:hover {
+.claw-history-action-btn:hover {
   color: var(--text-normal);
   background-color: var(--background-modifier-hover);
 }
 
-.pi-agent-history-delete:hover {
+.claw-history-delete:hover {
   color: var(--text-error);
   background-color: var(--background-modifier-hover);
 }
 
-.pi-agent-history-rename-input {
+.claw-history-rename-input {
   width: 100%;
   border: 1px solid var(--interactive-accent);
   border-radius: 3px;
@@ -950,7 +950,7 @@
   outline: none;
 }
 
-.pi-agent-model-label {
+.claw-model-label {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -965,23 +965,23 @@
   white-space: nowrap;
 }
 
-.pi-agent-model-label .provider-dot {
+.claw-model-label .provider-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
   flex-shrink: 0;
 }
 
-.pi-agent-model-label .provider-dot.connected {
+.claw-model-label .provider-dot.connected {
   background-color: var(--text-success);
 }
 
-.pi-agent-model-label .provider-dot.disconnected {
+.claw-model-label .provider-dot.disconnected {
   background-color: var(--text-error);
 }
 
 /* Model picker dropdown */
-.pi-agent-model-picker {
+.claw-model-picker {
   position: absolute;
   top: 100%;
   left: 0;
@@ -998,7 +998,7 @@
   padding: 4px 0;
 }
 
-.pi-agent-model-option {
+.claw-model-option {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1013,16 +1013,16 @@
   transition: background 0.1s;
 }
 
-.pi-agent-model-option:hover {
+.claw-model-option:hover {
   background: var(--background-modifier-hover);
 }
 
-.pi-agent-model-option.active {
+.claw-model-option.active {
   color: var(--interactive-accent);
   font-weight: 500;
 }
 
-.pi-agent-model-option-name {
+.claw-model-option-name {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1030,59 +1030,59 @@
 
 /* ─── Loading / Streaming ──────────────────────────────────────────────── */
 
-@keyframes pi-agent-spin {
+@keyframes claw-spin {
   to { transform: rotate(360deg); }
 }
 
-.pi-agent-spinner {
+.claw-spinner {
   display: inline-block;
   width: 14px;
   height: 14px;
   border: 2px solid var(--text-faint);
   border-top-color: var(--interactive-accent);
   border-radius: 50%;
-  animation: pi-agent-spin 0.6s linear infinite;
+  animation: claw-spin 0.6s linear infinite;
 }
 
 /* Thinking dots animation */
-@keyframes pi-agent-dots {
+@keyframes claw-dots {
   0%, 20% { content: ""; }
   40% { content: "."; }
   60% { content: ".."; }
   80%, 100% { content: "..."; }
 }
 
-.pi-agent-thinking-dots::after {
+.claw-thinking-dots::after {
   content: "";
-  animation: pi-agent-dots 1.5s steps(1) infinite;
+  animation: claw-dots 1.5s steps(1) infinite;
 }
 
 /* ─── Tool Call Banners ────────────────────────────────────────────────── */
 
-.pi-tool-calls {
+.claw-tool-calls {
   display: flex;
   flex-direction: column;
   gap: 4px;
   margin-bottom: 8px;
 }
 
-.pi-tool-call {
+.claw-tool-call {
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-m);
   overflow: hidden;
   transition: border-color 0.15s ease;
 }
 
-.pi-tool-call:hover {
+.claw-tool-call:hover {
   border-color: var(--background-modifier-border-hover, var(--background-modifier-border));
 }
 
-.pi-tool-call-error {
+.claw-tool-call-error {
   border-color: color-mix(in srgb, var(--text-error) 40%, transparent);
 }
 
 /* Tool call header — clickable row */
-.pi-tool-call-header {
+.claw-tool-call-header {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1097,23 +1097,23 @@
   transition: background-color 0.1s ease;
 }
 
-.pi-tool-call-header:hover {
+.claw-tool-call-header:hover {
   background-color: var(--background-modifier-hover);
 }
 
 /* Chevron icon rotation */
-.pi-tool-call-chevron {
+.claw-tool-call-chevron {
   flex-shrink: 0;
   transition: transform 0.15s ease;
   color: var(--text-faint);
 }
 
-.pi-tool-call-chevron.expanded {
+.claw-tool-call-chevron.expanded {
   transform: rotate(90deg);
 }
 
 /* Tool icon */
-.pi-tool-call-icon {
+.claw-tool-call-icon {
   display: flex;
   align-items: center;
   color: var(--text-muted);
@@ -1121,14 +1121,14 @@
 }
 
 /* Tool name */
-.pi-tool-call-name {
+.claw-tool-call-name {
   font-weight: var(--font-medium);
   color: var(--text-normal);
   flex-shrink: 0;
 }
 
 /* Brief args display */
-.pi-tool-call-args-brief {
+.claw-tool-call-args-brief {
   color: var(--text-faint);
   font-family: var(--font-monospace);
   font-size: 0.85em;
@@ -1140,7 +1140,7 @@
 }
 
 /* Status indicator */
-.pi-tool-call-status {
+.claw-tool-call-status {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -1150,48 +1150,48 @@
   padding-left: 8px;
 }
 
-.pi-tool-call-status.running {
+.claw-tool-call-status.running {
   color: var(--interactive-accent);
 }
 
-.pi-tool-call-status.completed {
+.claw-tool-call-status.completed {
   color: var(--text-success);
 }
 
-.pi-tool-call-status.rejected {
+.claw-tool-call-status.rejected {
   color: var(--text-warning);
 }
 
-.pi-tool-call-status.error {
+.claw-tool-call-status.error {
   color: var(--text-error);
 }
 
-.pi-tool-call-status.pending {
+.claw-tool-call-status.pending {
   color: var(--text-faint);
 }
 
-.pi-tool-call-status .pi-agent-spinner {
+.claw-tool-call-status .claw-spinner {
   width: 10px;
   height: 10px;
   border-width: 1.5px;
 }
 
 /* Expanded body */
-.pi-tool-call-body {
+.claw-tool-call-body {
   border-top: 1px solid var(--background-modifier-border);
   padding: 8px 10px;
   background-color: var(--background-primary);
 }
 
-.pi-tool-call-section {
+.claw-tool-call-section {
   margin-bottom: 6px;
 }
 
-.pi-tool-call-section:last-child {
+.claw-tool-call-section:last-child {
   margin-bottom: 0;
 }
 
-.pi-tool-call-section-label {
+.claw-tool-call-section-label {
   font-size: var(--font-smallest);
   color: var(--text-faint);
   text-transform: uppercase;
@@ -1199,12 +1199,12 @@
   margin-bottom: 3px;
 }
 
-.pi-tool-call-section-label.pi-tool-call-error-label {
+.claw-tool-call-section-label.claw-tool-call-error-label {
   color: var(--text-error);
 }
 
 /* Code display (for args) */
-.pi-tool-call-code {
+.claw-tool-call-code {
   background-color: var(--background-primary-alt);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-s);
@@ -1218,7 +1218,7 @@
 }
 
 /* Output display (for results) */
-.pi-tool-call-output {
+.claw-tool-call-output {
   background-color: var(--color-base-00, var(--background-primary-alt));
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-s);
@@ -1233,40 +1233,40 @@
   margin: 0;
 }
 
-.pi-tool-call-error-output {
+.claw-tool-call-error-output {
   color: var(--text-error);
   background-color: color-mix(in srgb, var(--text-error) 5%, var(--background-primary));
 }
 
 /* Diff styling */
-.pi-tool-call-diff .pi-diff-header {
+.claw-tool-call-diff .claw-diff-header {
   color: var(--text-muted);
   font-weight: 600;
 }
 
-.pi-tool-call-diff .pi-diff-hunk {
+.claw-tool-call-diff .claw-diff-hunk {
   color: var(--text-accent);
 }
 
-.pi-tool-call-diff .pi-diff-removed {
+.claw-tool-call-diff .claw-diff-removed {
   color: var(--text-error);
   background-color: color-mix(in srgb, var(--text-error) 8%, transparent);
 }
 
-.pi-tool-call-diff .pi-diff-added {
+.claw-tool-call-diff .claw-diff-added {
   color: var(--text-success);
   background-color: color-mix(in srgb, var(--text-success) 8%, transparent);
 }
 
 /* ─── Inline Diff Preview (auto-visible for edits) ──────────────────── */
 
-.pi-tool-call-inline-diff {
+.claw-tool-call-inline-diff {
   border-top: 1px solid var(--background-modifier-border);
   padding: 0;
   background-color: var(--background-primary);
 }
 
-.pi-tool-call-inline-diff-content {
+.claw-tool-call-inline-diff-content {
   margin: 0;
   padding: 6px 10px;
   font-family: var(--font-monospace);
@@ -1279,8 +1279,8 @@
   background: transparent;
 }
 
-.pi-tool-call-inline-diff-content .pi-diff-removed,
-.pi-tool-call-inline-diff-content .pi-diff-added {
+.claw-tool-call-inline-diff-content .claw-diff-removed,
+.claw-tool-call-inline-diff-content .claw-diff-added {
   display: block;
   padding: 0 4px;
   margin: 0 -4px;
@@ -1289,12 +1289,12 @@
 
 /* ─── Write File Content Preview ─────────────────────────────────────── */
 
-.pi-tool-call-inline-preview {
+.claw-tool-call-inline-preview {
   border-top: 1px solid var(--background-modifier-border);
   background-color: var(--background-primary);
 }
 
-.pi-tool-call-preview-code {
+.claw-tool-call-preview-code {
   margin: 0;
   padding: 6px 10px;
   font-family: var(--font-monospace);
@@ -1309,11 +1309,11 @@
 }
 
 /* Read file formatted display */
-.pi-tool-call-read-line {
+.claw-tool-call-read-line {
   display: block;
 }
 
-.pi-tool-call-read-linenum {
+.claw-tool-call-read-linenum {
   display: inline-block;
   min-width: 2em;
   text-align: right;
@@ -1326,7 +1326,7 @@
   font-size: 0.9em;
 }
 
-.pi-tool-call-read-notice {
+.claw-tool-call-read-notice {
   padding: 2px 10px 4px;
   font-size: var(--font-smallest);
   color: var(--text-faint);
@@ -1334,28 +1334,28 @@
 }
 
 /* Vault Search Results */
-.pi-tool-call-search-results {
+.claw-tool-call-search-results {
   border-top: 1px solid var(--background-modifier-border);
   background-color: var(--background-primary);
   padding: 0;
 }
 
-.pi-tool-call-search-summary {
+.claw-tool-call-search-summary {
   padding: 6px 10px 4px;
   font-size: var(--font-smallest);
   color: var(--text-faint);
 }
 
-.pi-tool-call-search-item {
+.claw-tool-call-search-item {
   padding: 4px 10px;
   border-bottom: 1px solid color-mix(in srgb, var(--background-modifier-border) 50%, transparent);
 }
 
-.pi-tool-call-search-item:last-of-type {
+.claw-tool-call-search-item:last-of-type {
   border-bottom: none;
 }
 
-.pi-tool-call-search-path {
+.claw-tool-call-search-path {
   font-size: var(--font-ui-smaller);
   font-weight: 500;
   color: var(--text-accent);
@@ -1364,14 +1364,14 @@
   text-overflow: ellipsis;
 }
 
-.pi-tool-call-search-tags {
+.claw-tool-call-search-tags {
   font-size: var(--font-smallest);
   color: var(--interactive-accent);
   opacity: 0.8;
   margin-top: 1px;
 }
 
-.pi-tool-call-search-snippet {
+.claw-tool-call-search-snippet {
   font-size: var(--font-smallest);
   color: var(--text-muted);
   margin-top: 2px;
@@ -1384,16 +1384,16 @@
 
 /* ─── Bash Tool Call ─────────────────────────────────────────────────── */
 
-.pi-tool-call-header-static {
+.claw-tool-call-header-static {
   cursor: default;
 }
 
-.pi-tool-call-bash-command {
+.claw-tool-call-bash-command {
   border-top: 1px solid var(--background-modifier-border);
   background-color: var(--background-primary-alt);
 }
 
-.pi-tool-call-bash-command-code {
+.claw-tool-call-bash-command-code {
   margin: 0;
   padding: 8px 10px;
   font-family: var(--font-monospace);
@@ -1408,19 +1408,19 @@
   font-weight: 500;
 }
 
-.pi-tool-call-bash-prompt {
+.claw-tool-call-bash-prompt {
   color: var(--text-accent);
   font-weight: 600;
   -webkit-user-select: none;
   user-select: none;
 }
 
-.pi-tool-call-bash-output-section {
+.claw-tool-call-bash-output-section {
   border-top: 1px solid var(--background-modifier-border);
   background-color: var(--background-primary);
 }
 
-.pi-tool-call-bash-output {
+.claw-tool-call-bash-output {
   margin: 0;
   padding: 6px 10px;
   font-family: var(--font-monospace);
@@ -1438,7 +1438,7 @@
 
 /* ─── Toggle Button ──────────────────────────────────────────────────── */
 
-.pi-tool-call-diff-toggle {
+.claw-tool-call-diff-toggle {
   display: block;
   width: 100%;
   padding: 3px 10px;
@@ -1453,22 +1453,22 @@
   transition: color 0.15s, background-color 0.15s;
 }
 
-.pi-tool-call-diff-toggle:hover {
+.claw-tool-call-diff-toggle:hover {
   color: var(--text-accent);
   background-color: var(--background-modifier-hover);
 }
 
 /* ─── Bash Confirm Modal ──────────────────────────────────────────────── */
 
-.pi-confirm-title {
+.claw-confirm-title {
   margin-top: 0;
 }
 
-.pi-confirm-description {
+.claw-confirm-description {
   color: var(--text-muted);
 }
 
-.pi-confirm-command {
+.claw-confirm-command {
   background-color: var(--color-base-00, var(--background-primary-alt));
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-s);
@@ -1476,20 +1476,20 @@
   margin: 8px 0;
 }
 
-.pi-confirm-command code {
+.claw-confirm-command code {
   font-family: var(--font-monospace);
   font-size: var(--font-text-size);
   color: var(--text-normal);
 }
 
-.pi-confirm-warning {
+.claw-confirm-warning {
   color: var(--text-warning, var(--text-error));
   font-size: var(--font-ui-small);
 }
 
 /* ─── Error message ────────────────────────────────────────────────────── */
 
-.pi-agent-error-message {
+.claw-error-message {
   color: var(--text-error);
   font-size: calc(var(--font-text-size) - 2px);
   padding: 8px 12px;
@@ -1500,11 +1500,11 @@
 
 /* ─── Autocomplete Hints Dropdown ──────────────────────────────────────── */
 
-.pi-agent-input {
+.claw-input {
   position: relative;
 }
 
-.pi-agent-hints-dropdown {
+.claw-hints-dropdown {
   position: absolute;
   bottom: 100%;
   left: 0;
@@ -1519,7 +1519,7 @@
   box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.15);
 }
 
-.pi-agent-hint-item {
+.claw-hint-item {
   display: flex;
   align-items: flex-start;
   padding: 6px 10px;
@@ -1528,16 +1528,16 @@
   gap: 8px;
 }
 
-.pi-agent-hint-item:last-child {
+.claw-hint-item:last-child {
   border-bottom: none;
 }
 
-.pi-agent-hint-item:hover,
-.pi-agent-hint-item.selected {
+.claw-hint-item:hover,
+.claw-hint-item.selected {
   background-color: var(--background-modifier-hover);
 }
 
-.pi-agent-hint-icon {
+.claw-hint-icon {
   flex-shrink: 0;
   width: 16px;
   height: 16px;
@@ -1549,18 +1549,18 @@
   color: var(--text-muted);
 }
 
-.pi-agent-hint-icon-active {
+.claw-hint-icon-active {
   color: var(--text-accent);
 }
 
-.pi-agent-hint-content {
+.claw-hint-content {
   display: flex;
   flex-direction: column;
   min-width: 0;
   flex: 1;
 }
 
-.pi-agent-hint-label {
+.claw-hint-label {
   font-size: calc(var(--font-text-size) - 1px);
   color: var(--text-normal);
   font-weight: 500;
@@ -1569,7 +1569,7 @@
   text-overflow: ellipsis;
 }
 
-.pi-agent-hint-desc {
+.claw-hint-desc {
   font-size: calc(var(--font-text-size) - 3px);
   color: var(--text-muted);
   margin-top: 1px;
@@ -1580,17 +1580,17 @@
 
 /* ─── Edit Confirm Modal ──────────────────────────────────────────────── */
 
-.pi-edit-confirm-modal .pi-confirm-title {
+.claw-edit-confirm-modal .claw-confirm-title {
   margin: 0 0 8px 0;
 }
 
-.pi-edit-confirm-modal .pi-confirm-description {
+.claw-edit-confirm-modal .claw-confirm-description {
   font-size: var(--font-ui-small);
   color: var(--text-muted);
   margin: 4px 0 8px 0;
 }
 
-.pi-edit-confirm-modal .pi-confirm-description code {
+.claw-edit-confirm-modal .claw-confirm-description code {
   color: var(--text-normal);
   background: var(--background-modifier-hover);
   padding: 2px 6px;
@@ -1598,7 +1598,7 @@
   font-size: var(--font-ui-smaller);
 }
 
-.pi-edit-confirm-diff {
+.claw-edit-confirm-diff {
   max-height: 400px;
   overflow: auto;
   border: 1px solid var(--background-modifier-border);
@@ -1606,7 +1606,7 @@
   margin: 8px 0 12px 0;
 }
 
-.pi-edit-confirm-diff .pi-tool-call-output {
+.claw-edit-confirm-diff .claw-tool-call-output {
   margin: 0;
   padding: 8px 12px;
   font-size: var(--font-ui-smaller);
@@ -1618,21 +1618,21 @@
 /* ─── Responsive / Mobile ──────────────────────────────────────────────── */
 
 /* Hide drawer header when keyboard is open on mobile */
-body.is-mobile .workspace-drawer.pi-agent-keyboard-open .workspace-drawer-header,
-body.is-mobile .workspace-drawer.pi-agent-keyboard-open .workspace-drawer-tab-options {
+body.is-mobile .workspace-drawer.claw-keyboard-open .workspace-drawer-header,
+body.is-mobile .workspace-drawer.claw-keyboard-open .workspace-drawer-tab-options {
   display: none !important;
 }
 
 @media screen and (max-width: 768px) {
-  .pi-agent-input textarea {
+  .claw-input textarea {
     font-size: 16px; /* Prevent iOS zoom on focus */
   }
 
-  .pi-agent-message {
+  .claw-message {
     padding: 8px 10px;
   }
 
-  .pi-agent-controls {
+  .claw-controls {
     padding: 6px 8px;
   }
 }

@@ -1,5 +1,5 @@
 /**
- * Antigravity OAuth flow for Obsidian Pi Agent.
+ * Antigravity OAuth flow for Obsidian Claw.
  *
  * Antigravity provides free access to Gemini 3, Claude, and GPT-OSS models
  * via Google Cloud Code Assist. Authentication uses OAuth 2.0 with PKCE.

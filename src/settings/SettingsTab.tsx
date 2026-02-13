@@ -1,14 +1,14 @@
 import { App, Notice, Platform, PluginSettingTab, Setting } from "obsidian";
-import type PiAgentPlugin from "@/main";
+import type ClawPlugin from "@/main";
 import { loginAntigravity } from "@/services/AntigravityOAuth";
 import { PROVIDER_MODELS, DEFAULT_MODELS } from "@/constants";
 import { createSkillTemplate, SKILLS_DIR } from "@/skills/SkillsLoader";
 
-export class PiAgentSettingTab extends PluginSettingTab {
-  plugin: PiAgentPlugin;
+export class ClawSettingTab extends PluginSettingTab {
+  plugin: ClawPlugin;
   private isLoggingIn = false;
 
-  constructor(app: App, plugin: PiAgentPlugin) {
+  constructor(app: App, plugin: ClawPlugin) {
     super(app, plugin);
     this.plugin = plugin;
   }
@@ -18,7 +18,7 @@ export class PiAgentSettingTab extends PluginSettingTab {
     containerEl.empty();
 
     // Title
-    containerEl.createEl("h1", { text: "Pi Agent Settings" });
+    containerEl.createEl("h1", { text: "Claw Settings" });
 
     // --- LLM Provider Section ---
     containerEl.createEl("h2", { text: "LLM Provider" });
@@ -138,7 +138,7 @@ export class PiAgentSettingTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName("Command Confirmation")
       .setDesc(
-        "Off = never confirm (pi style). " +
+        "Off = never confirm. " +
         "Smart = only confirm dangerous commands (rm, sudo, etc.), auto-approve safe ones (ls, cat, git status...). " +
         "Always = confirm every command."
       )
@@ -270,7 +270,7 @@ export class PiAgentSettingTab extends PluginSettingTab {
       new Setting(containerEl)
         .setName("No skills loaded")
         .setDesc(
-          `Create a .pi/skills/ directory in your vault and add Markdown files with YAML frontmatter (name, description).`
+          `Create a .claw/skills/ directory in your vault and add Markdown files with YAML frontmatter (name, description).`
         )
         .addButton((button) =>
           button
@@ -278,6 +278,13 @@ export class PiAgentSettingTab extends PluginSettingTab {
             .setCta()
             .onClick(async () => {
               await this.createExampleSkill();
+            })
+        )
+        .addButton((button) =>
+          button
+            .setButtonText("Install from GitHub")
+            .onClick(() => {
+              (this.app as any).commands.executeCommandById("claw:install-skill");
             })
         );
     } else {
@@ -313,13 +320,21 @@ export class PiAgentSettingTab extends PluginSettingTab {
           );
       }
 
-      // Create new skill button
+      // Skill action buttons
       new Setting(containerEl)
         .addButton((button) =>
           button
             .setButtonText("Create New Skill")
             .onClick(async () => {
               await this.createExampleSkill();
+            })
+        )
+        .addButton((button) =>
+          button
+            .setButtonText("Install from GitHub")
+            .onClick(() => {
+              // Trigger the install-skill command (opens InstallSkillModal)
+              (this.app as any).commands.executeCommandById("claw:install-skill");
             })
         )
         .addButton((button) =>
@@ -378,7 +393,7 @@ export class PiAgentSettingTab extends PluginSettingTab {
       this.display();
       new Notice(`Created skill "${name}" at ${SKILLS_DIR}/${name}/SKILL.md`);
     } catch (error: any) {
-      console.error("[Pi Agent] Failed to create skill:", error);
+      console.error("[Claw] Failed to create skill:", error);
       new Notice(`Failed to create skill: ${error.message}`);
     }
   }
@@ -458,7 +473,7 @@ export class PiAgentSettingTab extends PluginSettingTab {
     try {
       const credentials = await loginAntigravity({
         onProgress: (message: string) => {
-          console.log(`[Pi Agent] Antigravity: ${message}`);
+          console.log(`[Claw] Antigravity: ${message}`);
         },
       });
 
@@ -467,7 +482,7 @@ export class PiAgentSettingTab extends PluginSettingTab {
 
       new Notice(`Antigravity: Logged in as ${credentials.email || "unknown"}`);
     } catch (error: any) {
-      console.error("[Pi Agent] Antigravity login failed:", error);
+      console.error("[Claw] Antigravity login failed:", error);
       new Notice(`Antigravity login failed: ${error.message}`);
     } finally {
       this.isLoggingIn = false;

@@ -1,13 +1,13 @@
 import { Editor, MarkdownView, Modal, Notice, Plugin, Setting, WorkspaceLeaf } from "obsidian";
 import { CHAT_VIEWTYPE } from "@/constants";
-import { PiAgentView } from "@/components/PiAgentView";
-import { PiAgentSettingTab } from "@/settings/SettingsTab";
-import { DEFAULT_SETTINGS, type PiAgentSettings } from "@/types";
+import { ClawView } from "@/components/ClawView";
+import { ClawSettingTab } from "@/settings/SettingsTab";
+import { DEFAULT_SETTINGS, type ClawSettings } from "@/types";
 import type { Skill, SkillDiagnostic } from "@/skills/types";
 import { loadSkills, installDefaultSkills, createSkillTemplate, SKILLS_DIR } from "@/skills/SkillsLoader";
 
-export default class PiAgentPlugin extends Plugin {
-  settings: PiAgentSettings = DEFAULT_SETTINGS;
+export default class ClawPlugin extends Plugin {
+  settings: ClawSettings = DEFAULT_SETTINGS;
 
   /** Currently loaded skills */
   skills: Skill[] = [];
@@ -18,7 +18,7 @@ export default class PiAgentPlugin extends Plugin {
     // Load settings
     await this.loadSettings();
 
-    // Install default skills on first run (creates .pi/skills/ with bundled skills)
+    // Install default skills on first run (creates .claw/skills/ with bundled skills)
     this.ensureDefaultSkills();
 
     // Load skills from vault
@@ -26,7 +26,7 @@ export default class PiAgentPlugin extends Plugin {
 
     // Register the chat view
     this.registerView(CHAT_VIEWTYPE, (leaf: WorkspaceLeaf) => {
-      return new PiAgentView(leaf, this);
+      return new ClawView(leaf, this);
     });
 
     // Register commands
@@ -44,7 +44,7 @@ export default class PiAgentPlugin extends Plugin {
       callback: () => {
         this.activateView().then(() => {
           setTimeout(() => {
-            this.app.workspace.trigger("pi-agent:new-chat");
+            this.app.workspace.trigger("claw:new-chat");
           }, 200);
         });
       },
@@ -54,7 +54,7 @@ export default class PiAgentPlugin extends Plugin {
       id: "export-chat",
       name: "Export Chat as Note",
       callback: () => {
-        this.app.workspace.trigger("pi-agent:export-chat");
+        this.app.workspace.trigger("claw:export-chat");
       },
     });
 
@@ -64,7 +64,7 @@ export default class PiAgentPlugin extends Plugin {
       callback: () => {
         this.activateView().then(() => {
           setTimeout(() => {
-            this.app.workspace.trigger("pi-agent:focus-input");
+            this.app.workspace.trigger("claw:focus-input");
           }, 200);
         });
       },
@@ -88,7 +88,7 @@ export default class PiAgentPlugin extends Plugin {
         new Notice(
           this.skills.length > 0
             ? `Loaded ${this.skills.length} skill(s): ${this.skills.map((s) => s.name).join(", ")}`
-            : "No skills found. Create skills in .pi/skills/"
+            : "No skills found. Create skills in .claw/skills/"
         );
       },
     });
@@ -129,7 +129,7 @@ export default class PiAgentPlugin extends Plugin {
       name: "List Skills",
       callback: () => {
         if (this.skills.length === 0) {
-          new Notice("No skills loaded. Use 'Pi Agent: Create New Skill' to add one.");
+          new Notice("No skills loaded. Use 'Claw: Create New Skill' to add one.");
           return;
         }
         const lines = this.skills.map(
@@ -151,7 +151,7 @@ export default class PiAgentPlugin extends Plugin {
 
     this.addCommand({
       id: "send-selection",
-      name: "Send Selection to Pi Agent",
+      name: "Send Selection to Claw",
       editorCallback: (editor: Editor, view: MarkdownView) => {
         const selection = editor.getSelection();
         if (!selection || !selection.trim()) {
@@ -163,7 +163,7 @@ export default class PiAgentPlugin extends Plugin {
         this.activateView().then(() => {
           // Small delay to ensure the React component has mounted
           setTimeout(() => {
-            this.app.workspace.trigger("pi-agent:send-text", selection.trim());
+            this.app.workspace.trigger("claw:send-text", selection.trim());
           }, 200);
         });
       },
@@ -171,21 +171,21 @@ export default class PiAgentPlugin extends Plugin {
 
     // ── Context menus ─────────────────────────────────────────────────
 
-    // Editor right-click menu: "Insert into Pi Agent" (when text selected)
+    // Editor right-click menu: "Insert into Claw" (when text selected)
     this.registerEvent(
       this.app.workspace.on("editor-menu", (menu, editor, view) => {
         const selection = editor.getSelection();
         if (selection && selection.trim()) {
           menu.addItem((item) => {
             item
-              .setTitle("Insert into Pi Agent")
+              .setTitle("Insert into Claw")
               .setIcon("bot")
               .onClick(() => {
                 // Insert selected text into the chat input (wrapped in code block)
                 const insertText = "```\n" + selection.trim() + "\n```\n";
                 this.activateView().then(() => {
                   setTimeout(() => {
-                    this.app.workspace.trigger("pi-agent:insert-text", insertText);
+                    this.app.workspace.trigger("claw:insert-text", insertText);
                   }, 200);
                 });
               });
@@ -194,19 +194,19 @@ export default class PiAgentPlugin extends Plugin {
       })
     );
 
-    // File explorer right-click menu: "Reference in Pi Agent"
+    // File explorer right-click menu: "Reference in Claw"
     this.registerEvent(
       this.app.workspace.on("file-menu", (menu, file) => {
         if (file.path.endsWith(".md")) {
           menu.addItem((item) => {
             item
-              .setTitle("Reference in Pi Agent")
+              .setTitle("Reference in Claw")
               .setIcon("bot")
               .onClick(async () => {
                 const refText = `@[[${file.path.replace(/\.md$/, "")}]] `;
                 this.activateView().then(() => {
                   setTimeout(() => {
-                    this.app.workspace.trigger("pi-agent:insert-text", refText);
+                    this.app.workspace.trigger("claw:insert-text", refText);
                   }, 200);
                 });
               });
@@ -216,7 +216,7 @@ export default class PiAgentPlugin extends Plugin {
     );
 
     // Register settings tab
-    this.addSettingTab(new PiAgentSettingTab(this.app, this));
+    this.addSettingTab(new ClawSettingTab(this.app, this));
 
     // Watch for skill file changes (hot reload)
     this.registerSkillsFileWatcher();
@@ -233,13 +233,13 @@ export default class PiAgentPlugin extends Plugin {
   }
 
   /**
-   * Install default skills if the .pi/skills/ directory doesn't exist yet.
+   * Install default skills if the .claw/skills/ directory doesn't exist yet.
    */
   private ensureDefaultSkills(): void {
     const vaultPath = this.getVaultPath();
-    console.log(`[Pi Agent] Vault path: "${vaultPath}"`);
+    console.log(`[Claw] Vault path: "${vaultPath}"`);
     if (!vaultPath) {
-      console.warn("[Pi Agent] Could not determine vault path, skipping default skills");
+      console.warn("[Claw] Could not determine vault path, skipping default skills");
       return;
     }
 
@@ -247,23 +247,23 @@ export default class PiAgentPlugin extends Plugin {
       const created = installDefaultSkills(vaultPath);
       if (created > 0) {
         console.log(
-          `[Pi Agent] Installed ${created} default skill(s) in ${SKILLS_DIR}/`
+          `[Claw] Installed ${created} default skill(s) in ${SKILLS_DIR}/`
         );
       } else {
-        console.log("[Pi Agent] Default skills already installed or up to date");
+        console.log("[Claw] Default skills already installed or up to date");
       }
     } catch (error) {
-      console.warn("[Pi Agent] Failed to install default skills:", error);
+      console.warn("[Claw] Failed to install default skills:", error);
     }
   }
 
   /**
-   * Reload skills from the vault's .pi/skills/ directory.
+   * Reload skills from the vault's .claw/skills/ directory.
    */
   reloadSkills(): void {
     const vaultPath = this.getVaultPath();
     if (!vaultPath) {
-      console.warn("[Pi Agent] Could not determine vault path, skipping skills reload");
+      console.warn("[Claw] Could not determine vault path, skipping skills reload");
       return;
     }
 
@@ -272,18 +272,18 @@ export default class PiAgentPlugin extends Plugin {
     this.skillDiagnostics = result.diagnostics;
 
     console.log(
-      `[Pi Agent] Loaded ${this.skills.length} skill(s)${this.skills.length > 0 ? ": " + this.skills.map((s) => s.name).join(", ") : ""}`
+      `[Claw] Loaded ${this.skills.length} skill(s)${this.skills.length > 0 ? ": " + this.skills.map((s) => s.name).join(", ") : ""}`
     );
 
     if (this.skillDiagnostics.length > 0) {
       console.warn(
-        "[Pi Agent] Skill diagnostics:",
+        "[Claw] Skill diagnostics:",
         this.skillDiagnostics
       );
     }
 
     // Notify listeners (e.g. Chat component) that skills have changed
-    this.app.workspace.trigger("pi-agent:skills-updated", this.skills);
+    this.app.workspace.trigger("claw:skills-updated", this.skills);
   }
 
   /**
@@ -294,7 +294,7 @@ export default class PiAgentPlugin extends Plugin {
   }
 
   /**
-   * Register file watchers for hot-reloading skills when .pi/skills/ changes.
+   * Register file watchers for hot-reloading skills when .claw/skills/ changes.
    */
   private registerSkillsFileWatcher(): void {
     // Debounce to avoid rapid reloads
@@ -306,7 +306,7 @@ export default class PiAgentPlugin extends Plugin {
       }, 500);
     };
 
-    // Watch for file changes within .pi/skills/
+    // Watch for file changes within .claw/skills/
     const isSkillPath = (path: string): boolean => {
       return path.startsWith(SKILLS_DIR);
     };
@@ -336,7 +336,7 @@ export default class PiAgentPlugin extends Plugin {
     );
   }
 
-  /** Open the Pi Agent chat panel in the right sidebar */
+  /** Open the Claw chat panel in the right sidebar */
   async activateView() {
     const { workspace } = this.app;
 
@@ -397,11 +397,11 @@ export default class PiAgentPlugin extends Plugin {
 // ─── Create Skill Modal ──────────────────────────────────────────────────
 
 class CreateSkillModal extends Modal {
-  private plugin: PiAgentPlugin;
+  private plugin: ClawPlugin;
   private skillName = "";
   private skillDescription = "";
 
-  constructor(app: import("obsidian").App, plugin: PiAgentPlugin) {
+  constructor(app: import("obsidian").App, plugin: ClawPlugin) {
     super(app);
     this.plugin = plugin;
   }
@@ -512,11 +512,11 @@ class CreateSkillModal extends Modal {
  * - Raw URL to SKILL.md                                   → download single file
  */
 class InstallSkillModal extends Modal {
-  private plugin: PiAgentPlugin;
+  private plugin: ClawPlugin;
   private url = "";
   private statusEl: HTMLElement | null = null;
 
-  constructor(app: import("obsidian").App, plugin: PiAgentPlugin) {
+  constructor(app: import("obsidian").App, plugin: ClawPlugin) {
     super(app);
     this.plugin = plugin;
   }
@@ -562,7 +562,7 @@ class InstallSkillModal extends Modal {
         btn.setButtonText("Cancel").onClick(() => this.close())
       );
 
-    this.statusEl = contentEl.createEl("div", { cls: "pi-install-status" });
+    this.statusEl = contentEl.createEl("div", { cls: "claw-install-status" });
     this.statusEl.style.marginTop = "8px";
     this.statusEl.style.fontSize = "var(--font-smallest)";
     this.statusEl.style.color = "var(--text-muted)";
@@ -612,7 +612,7 @@ class InstallSkillModal extends Modal {
       new Notice(`Skills installed! ${this.plugin.skills.length} skill(s) loaded.`);
       this.close();
     } catch (error: any) {
-      console.error("[Pi Agent] Skill install failed:", error);
+      console.error("[Claw] Skill install failed:", error);
       this.setStatus(`Install failed: ${error.message}`, true);
     }
   }
@@ -683,7 +683,7 @@ class InstallSkillModal extends Modal {
     const { execSync } = require("node:child_process") as typeof import("node:child_process");
     const os = require("node:os") as typeof import("node:os");
 
-    const tmpDir = pathMod.join(os.tmpdir(), `pi-skill-install-${Date.now()}`);
+    const tmpDir = pathMod.join(os.tmpdir(), `claw-skill-install-${Date.now()}`);
     const repoUrl = `https://github.com/${parsed.owner}/${parsed.repo}.git`;
     const branch = parsed.branch || "main";
 

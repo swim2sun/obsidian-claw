@@ -31,19 +31,19 @@ export class WriteConfirmModal extends Modal {
   onOpen() {
     const { contentEl } = this;
     contentEl.empty();
-    contentEl.addClass("pi-edit-confirm-modal");
+    contentEl.addClass("claw-edit-confirm-modal");
 
     // Title
     contentEl.createEl("h3", {
       text: this.info.isOverwrite
         ? "Overwrite File Confirmation"
         : "Create File Confirmation",
-      cls: "pi-confirm-title",
+      cls: "claw-confirm-title",
     });
 
     // File path
     const pathEl = contentEl.createEl("div", {
-      cls: "pi-confirm-description",
+      cls: "claw-confirm-description",
     });
     pathEl.createEl("span", {
       text: this.info.isOverwrite ? "Overwriting: " : "Creating: ",
@@ -52,7 +52,7 @@ export class WriteConfirmModal extends Modal {
 
     // Content preview
     const previewContainer = contentEl.createEl("div", {
-      cls: "pi-edit-confirm-diff",
+      cls: "claw-edit-confirm-diff",
     });
 
     const preview = this.info.content.length > 3000
@@ -60,7 +60,7 @@ export class WriteConfirmModal extends Modal {
       : this.info.content;
 
     const pre = previewContainer.createEl("pre", {
-      cls: "pi-tool-call-output",
+      cls: "claw-tool-call-output",
     });
     pre.textContent = preview;
 
@@ -70,7 +70,7 @@ export class WriteConfirmModal extends Modal {
       : `${(this.info.content.length / 1024).toFixed(1)} KB`;
     contentEl.createEl("p", {
       text: `Size: ${sizeStr}. ${this.info.isOverwrite ? "This will overwrite the existing file." : "This will create a new file."}`,
-      cls: "pi-confirm-description",
+      cls: "claw-confirm-description",
     });
 
     // Buttons

@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { App } from "obsidian";
-import type { PiAgentSettings } from "@/types";
+import type { ClawSettings } from "@/types";
 import type { Skill } from "@/skills/types";
 import { PROVIDER_MODELS } from "@/constants";
 import {
@@ -137,7 +137,7 @@ interface ChatInputProps {
   onSend: (message: string, images?: ImageAttachment[]) => void;
   onStop: () => void;
   isLoading: boolean;
-  settings: PiAgentSettings;
+  settings: ClawSettings;
   app: App;
   skills?: Skill[];
   onModelChange?: (modelId: string) => void;
@@ -305,8 +305,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       }
     };
 
-    const ref1 = (app.workspace as any).on("pi-agent:focus-input", handleFocus);
-    const ref2 = (app.workspace as any).on("pi-agent:insert-text", handleInsert);
+    const ref1 = (app.workspace as any).on("claw:focus-input", handleFocus);
+    const ref2 = (app.workspace as any).on("claw:insert-text", handleInsert);
     return () => {
       app.workspace.offref(ref1);
       app.workspace.offref(ref2);
@@ -549,7 +549,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   );
 
   return (
-    <div className="pi-agent-input">
+    <div className="claw-input">
       {/* Hidden file input for image picker */}
       <input
         ref={fileInputRef}
@@ -569,17 +569,17 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
       {/* Model picker dropdown — rendered outside input-container to avoid clipping */}
       {showModelPicker && availableModels.length > 0 && (
-        <div className="pi-agent-model-picker-overlay" ref={modelPickerRef}>
+        <div className="claw-model-picker-overlay" ref={modelPickerRef}>
           {availableModels.map((model) => (
             <button
               key={model.id}
-              className={`pi-agent-model-option ${model.id === settings.modelId ? "active" : ""}`}
+              className={`claw-model-option ${model.id === settings.modelId ? "active" : ""}`}
               onClick={() => {
                 if (onModelChange) onModelChange(model.id);
                 setShowModelPicker(false);
               }}
             >
-              <span className="pi-agent-model-option-name">{model.name}</span>
+              <span className="claw-model-option-name">{model.name}</span>
               {model.id === settings.modelId && (
                 <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24"
                   fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
@@ -593,27 +593,27 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
       {/* Unified autocomplete hints */}
       {showHints && (
-        <div className="pi-agent-hints-dropdown">
+        <div className="claw-hints-dropdown">
           {hints.map((hint, index) => (
             <div
               key={hint.id}
-              className={`pi-agent-hint-item ${
+              className={`claw-hint-item ${
                 index === selectedHintIndex ? "selected" : ""
               }`}
               onClick={() => selectHint(hint)}
               onMouseEnter={() => setSelectedHintIndex(index)}
             >
               {hint.type === "skill" ? (
-                <span className="pi-agent-hint-icon">⚡</span>
+                <span className="claw-hint-icon">⚡</span>
               ) : hint.type === "active-note" ? (
-                <span className="pi-agent-hint-icon pi-agent-hint-icon-active">★</span>
+                <span className="claw-hint-icon claw-hint-icon-active">★</span>
               ) : (
-                <span className="pi-agent-hint-icon"><NoteIcon /></span>
+                <span className="claw-hint-icon"><NoteIcon /></span>
               )}
-              <div className="pi-agent-hint-content">
-                <span className="pi-agent-hint-label">{hint.label}</span>
+              <div className="claw-hint-content">
+                <span className="claw-hint-label">{hint.label}</span>
                 {hint.description && (
-                  <span className="pi-agent-hint-desc">{hint.description}</span>
+                  <span className="claw-hint-desc">{hint.description}</span>
                 )}
               </div>
             </div>
@@ -623,25 +623,25 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
       {/* Input container with border */}
       <div
-        className={`pi-agent-input-container ${isDragOver ? "drag-over" : ""}`}
+        className={`claw-input-container ${isDragOver ? "drag-over" : ""}`}
         onDragOver={handleDragOver}
         onDragEnter={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
       >
         {isDragOver && (
-          <div className="pi-agent-drop-overlay">
+          <div className="claw-drop-overlay">
             Drop to reference note or image
           </div>
         )}
         {/* Auto-include active note indicator */}
         {settings.autoIncludeActiveNote && activeNoteName && !autoContextDismissed && (
-          <div className="pi-agent-auto-context-tag">
+          <div className="claw-auto-context-tag">
             <NoteIcon />
-            <span className="pi-agent-auto-context-name">{activeNoteName}</span>
-            <span className="pi-agent-auto-context-badge">auto</span>
+            <span className="claw-auto-context-name">{activeNoteName}</span>
+            <span className="claw-auto-context-badge">auto</span>
             <button
-              className="pi-agent-auto-context-close"
+              className="claw-auto-context-close"
               onClick={() => setAutoContextDismissed(true)}
               title="Dismiss auto-context for this message"
               aria-label="Dismiss"
@@ -653,12 +653,12 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
         {/* Image thumbnails */}
         {attachedImages.length > 0 && (
-          <div className="pi-agent-image-thumbnails">
+          <div className="claw-image-thumbnails">
             {attachedImages.map((img) => (
-              <div key={img.id} className="pi-agent-image-thumb">
+              <div key={img.id} className="claw-image-thumb">
                 <img src={img.previewUrl} alt={img.name} />
                 <button
-                  className="pi-agent-image-thumb-remove"
+                  className="claw-image-thumb-remove"
                   onClick={() => removeImage(img.id)}
                   title="Remove image"
                   aria-label="Remove image"
@@ -676,24 +676,24 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           onChange={handleInput}
           onKeyDown={handleKeyDown}
           placeholder="Ask anything... (@ notes, / skills, paste images)"
-          className="pi-agent-textarea"
+          className="claw-textarea"
           rows={1}
           disabled={isLoading}
         />
 
         {/* Bottom bar: model selector + context + actions + send */}
-        <div className="pi-agent-input-footer">
+        <div className="claw-input-footer">
           {/* Left side: model selector + image button + context */}
-          <div className="pi-agent-input-footer-left">
+          <div className="claw-input-footer-left">
             {/* Model selector — pill button style */}
             {onModelChange && (
-              <div className="pi-agent-footer-model-wrap" ref={modelPickerRef}>
+              <div className="claw-footer-model-wrap" ref={modelPickerRef}>
                 <button
-                  className="pi-agent-footer-model-btn"
+                  className="claw-footer-model-btn"
                   onClick={() => setShowModelPicker(!showModelPicker)}
                   title={`${settings.modelId} — Click to switch`}
                 >
-                  <span className="pi-agent-model-name">{getShortModelName(settings.modelId)}</span>
+                  <span className="claw-model-name">{getShortModelName(settings.modelId)}</span>
                   <ChevronDownIcon />
                 </button>
               </div>
@@ -702,27 +702,27 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             {/* Context percentage indicator */}
             {contextPercent > 0 && (
               <div
-                className={`pi-agent-context-indicator ${
+                className={`claw-context-indicator ${
                   contextPercent >= 80 ? "warning" : contextPercent >= 60 ? "moderate" : ""
                 }`}
                 title={`Context window usage: ${contextPercent}%`}
               >
-                <div className="pi-agent-context-bar">
+                <div className="claw-context-bar">
                   <div
-                    className="pi-agent-context-bar-fill"
+                    className="claw-context-bar-fill"
                     style={{ width: `${contextPercent}%` }}
                   />
                 </div>
-                <span className="pi-agent-context-text">{contextPercent}%</span>
+                <span className="claw-context-text">{contextPercent}%</span>
               </div>
             )}
           </div>
 
           {/* Right side: image + send/stop */}
-          <div className="pi-agent-input-footer-right">
+          <div className="claw-input-footer-right">
             {/* Image attach button */}
             <button
-              className="pi-agent-footer-action-btn"
+              className="claw-footer-action-btn"
               onClick={() => fileInputRef.current?.click()}
               title="Attach image (or paste Ctrl+V)"
               aria-label="Attach image"
@@ -732,7 +732,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             {isLoading ? (
               <button
                 onClick={onStop}
-                className="pi-agent-send-btn stop"
+                className="claw-send-btn stop"
                 title="Stop generation"
                 aria-label="Stop generation"
               >
@@ -742,7 +742,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
               <button
                 onClick={handleSend}
                 disabled={!input.trim() && attachedImages.length === 0}
-                className="pi-agent-send-btn"
+                className="claw-send-btn"
                 title="Send message (Enter)"
                 aria-label="Send message"
               >
