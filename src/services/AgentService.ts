@@ -107,6 +107,15 @@ export class AgentService {
     // Expand /skill: commands before sending to LLM
     let expandedContent = expandSkillCommand(userContent, this.skills);
 
+    // Auto-include active note if setting enabled and not already referenced
+    if (
+      this.settings.autoIncludeActiveNote &&
+      !expandedContent.includes("@active") &&
+      !expandedContent.includes("@[[")
+    ) {
+      expandedContent = "@active " + expandedContent;
+    }
+
     // Expand @[[filename]] and @active file references
     expandedContent = await expandActiveNoteReference(expandedContent, this.app);
     expandedContent = await expandFileReferences(expandedContent, this.app);

@@ -56,6 +56,9 @@ export interface PiAgentSettings {
   // Skills settings
   disabledSkills: string[];
 
+  // Context settings
+  autoIncludeActiveNote: boolean;
+
   // UI settings
   showToolResults: boolean;
 }
@@ -72,5 +75,6 @@ export const DEFAULT_SETTINGS: PiAgentSettings = {
   bashBlacklist: ["rm -rf /", "sudo rm", "mkfs", "dd if=", "> /dev/"],
   enabledTools: ["read", "bash", "edit", "write"],
   disabledSkills: [],
+  autoIncludeActiveNote: false,
   showToolResults: true,
 };

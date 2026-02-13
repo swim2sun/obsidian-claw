@@ -107,6 +107,21 @@ export class PiAgentSettingTab extends PluginSettingTab {
           })
       );
 
+    new Setting(containerEl)
+      .setName("Auto-include Active Note")
+      .setDesc(
+        "Automatically include the content of the currently open note as context when sending messages. " +
+        "Won't duplicate if you already use @ or @active."
+      )
+      .addToggle((toggle) =>
+        toggle
+          .setValue(this.plugin.settings.autoIncludeActiveNote)
+          .onChange(async (value: boolean) => {
+            this.plugin.settings.autoIncludeActiveNote = value;
+            await this.plugin.saveSettings();
+          })
+      );
+
     // --- Bash Settings Section ---
     containerEl.createEl("h2", { text: "Bash / Shell (Desktop Only)" });
 

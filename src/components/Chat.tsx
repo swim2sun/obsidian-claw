@@ -1,13 +1,12 @@
 /**
  * Chat — main chat component.
  *
- * Phase 2: Uses AgentService for the agent loop with tool calling support.
- * The agent conversation (including tool calls/results) is maintained internally,
- * while the UI-facing ChatMessage[] is derived from it.
+ * Phase 4: Session persistence + multi-session support.
+ * Sessions auto-save after each agent interaction.
  */
 
 import * as React from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { App } from "obsidian";
 import type PiAgentPlugin from "@/main";
 import { AI_SENDER, USER_SENDER } from "@/constants";
@@ -17,6 +16,7 @@ import { ChatInput } from "@/components/ChatInput";
 import { ChatMessages } from "@/components/ChatMessages";
 import { ChatControls } from "@/components/ChatControls";
 import { AgentService } from "@/services/AgentService";
+import { SessionStore, type ChatSession, type SessionSummary } from "@/services/SessionStore";
 import type {
   AgentConversationMessage,
   AgentEvent,
@@ -32,32 +32,79 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [currentStreamingText, setCurrentStreamingText] = useState("");
   const [currentToolCalls, setCurrentToolCalls] = useState<ToolCallInfo[]>([]);
-  const [skills, setSkills] = useState<Skill[]>(() => {
-    console.log(`[Pi Agent Chat] Initial skills from plugin: ${plugin.skills.length}`, plugin.skills.map(s => s.name));
-    return plugin.skills;
-  });
+  const [skills, setSkills] = useState<Skill[]>(() => plugin.skills);
+  const [sessions, setSessions] = useState<SessionSummary[]>([]);
+  const [currentSessionId, setCurrentSessionId] = useState<string | undefined>();
 
-  // Listen for skills changes (hot reload, settings toggle, etc.)
-  useEffect(() => {
-    const handler = (_skills: Skill[]) => {
-      console.log(`[Pi Agent Chat] Skills updated via event: ${_skills.length}`, _skills.map((s: Skill) => s.name));
-      setSkills([..._skills]);
-    };
-    // Use workspace events for cross-component communication
-    // Cast needed because Obsidian types don't know our custom event
-    const ref = (app.workspace as any).on("pi-agent:skills-updated", handler);
-    return () => {
-      app.workspace.offref(ref);
-    };
-  }, [app]);
+  // Session store (created once)
+  const sessionStore = useMemo(() => new SessionStore(app), [app]);
 
   // Agent conversation history (internal, includes tool results)
   const conversationRef = useRef<AgentConversationMessage[]>([]);
   const agentRef = useRef<AgentService | null>(null);
-  // Track agent errors during the loop
   const agentErrorRef = useRef<string | null>(null);
 
-  // Generate unique ID
+  // ─── Session Management ──────────────────────────────────────────────
+
+  // Load session list and restore last session on mount
+  useEffect(() => {
+    const allSessions = sessionStore.listSessions();
+    setSessions(allSessions);
+
+    // Restore the most recent session if it exists
+    if (allSessions.length > 0) {
+      const latest = allSessions[0];
+      const session = sessionStore.loadSession(latest.id);
+      if (session && session.messages.length > 0) {
+        setMessages(session.messages);
+        conversationRef.current = session.conversation;
+        setCurrentSessionId(session.id);
+      }
+    }
+  }, [sessionStore]);
+
+  // Save current session (called after each interaction)
+  const saveCurrentSession = useCallback(
+    (msgs: ChatMessage[], conv: AgentConversationMessage[]) => {
+      if (msgs.length === 0) return;
+
+      if (currentSessionId) {
+        // Update existing session
+        const session = sessionStore.loadSession(currentSessionId);
+        if (session) {
+          session.messages = msgs;
+          session.conversation = conv;
+          sessionStore.saveSession(session);
+          setSessions(sessionStore.listSessions());
+          return;
+        }
+      }
+
+      // Create new session
+      const newSession = sessionStore.createSession(msgs, conv);
+      setCurrentSessionId(newSession.id);
+      setSessions(sessionStore.listSessions());
+    },
+    [currentSessionId, sessionStore]
+  );
+
+  // Refresh session list
+  const refreshSessions = useCallback(() => {
+    setSessions(sessionStore.listSessions());
+  }, [sessionStore]);
+
+  // ─── Skills Sync ───────────────────────────────────────────────────────
+
+  useEffect(() => {
+    const handler = (_skills: Skill[]) => {
+      setSkills([..._skills]);
+    };
+    const ref = (app.workspace as any).on("pi-agent:skills-updated", handler);
+    return () => { app.workspace.offref(ref); };
+  }, [app]);
+
+  // ─── Helpers ───────────────────────────────────────────────────────────
+
   const generateId = () =>
     Date.now().toString(36) + Math.random().toString(36).substr(2);
 
@@ -68,14 +115,11 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
       case "agent_start":
         agentErrorRef.current = null;
         break;
-
       case "text_chunk":
         setCurrentStreamingText((prev) => prev + event.text);
         break;
-
       case "text_done":
         break;
-
       case "tool_call_start":
         setCurrentToolCalls((prev) => [
           ...prev,
@@ -88,40 +132,27 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
           },
         ]);
         break;
-
       case "tool_output_update":
         setCurrentToolCalls((prev) =>
           prev.map((tc) =>
-            tc.id === event.toolCallId
-              ? { ...tc, result: event.partialOutput }
-              : tc
+            tc.id === event.toolCallId ? { ...tc, result: event.partialOutput } : tc
           )
         );
         break;
-
       case "tool_call_end":
         setCurrentToolCalls((prev) =>
           prev.map((tc) =>
             tc.id === event.toolCallId
-              ? {
-                  ...tc,
-                  result: event.result,
-                  isExecuting: false,
-                  error: event.isError ? event.result : undefined,
-                }
+              ? { ...tc, result: event.result, isExecuting: false, error: event.isError ? event.result : undefined }
               : tc
           )
         );
         break;
-
       case "turn_complete":
         break;
-
       case "agent_done":
         break;
-
       case "agent_error":
-        // Store the error so handleSendMessage can display it
         agentErrorRef.current = event.error;
         console.error("[Chat] Agent error:", event.error);
         break;
@@ -134,20 +165,20 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
     async (content: string) => {
       if (!content.trim() || isLoading) return;
 
-      // Add user message to UI
       const userMessage: ChatMessage = {
         id: generateId(),
         sender: USER_SENDER,
         content: content.trim(),
         timestamp: Date.now(),
       };
-      setMessages((prev) => [...prev, userMessage]);
+
+      const updatedMessages = [...messages, userMessage];
+      setMessages(updatedMessages);
       setIsLoading(true);
       setCurrentStreamingText("");
       setCurrentToolCalls([]);
       agentErrorRef.current = null;
 
-      // Create agent service for this interaction
       const agent = new AgentService(
         plugin.settings,
         app,
@@ -161,37 +192,26 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
       agentRef.current = agent;
 
       try {
-        // Run agent loop
         const updatedConversation = await agent.sendMessage(
           content.trim(),
           conversationRef.current
         );
-
-        // Update conversation ref
         conversationRef.current = updatedConversation;
 
-        // Build the final assistant message for UI
-        // Find messages after the last user message in this run
+        // Build final assistant message for UI
         const lastUserIdx = findLastUserMessageIndex(updatedConversation);
-        const newMessages = lastUserIdx >= 0
-          ? updatedConversation.slice(lastUserIdx + 1)
-          : [];
+        const newMsgs = lastUserIdx >= 0 ? updatedConversation.slice(lastUserIdx + 1) : [];
 
-        // Collect all text and tool calls from assistant messages in this run
         let finalText = "";
         const allToolCalls: ToolCallInfo[] = [];
 
-        for (const msg of newMessages) {
+        for (const msg of newMsgs) {
           if (msg.role === "assistant") {
-            if (msg.content) {
-              finalText = msg.content; // Keep last assistant text
-            }
+            if (msg.content) finalText = msg.content;
             if (msg.toolCalls) {
               for (const tc of msg.toolCalls) {
-                // Find the corresponding tool result
-                const resultMsg = newMessages.find(
-                  (m) =>
-                    m.role === "tool_result" && m.toolCallId === tc.id
+                const resultMsg = newMsgs.find(
+                  (m) => m.role === "tool_result" && m.toolCallId === tc.id
                 );
                 allToolCalls.push({
                   id: tc.id,
@@ -200,22 +220,18 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
                   args: tc.args,
                   result: resultMsg?.role === "tool_result" ? resultMsg.content : undefined,
                   isExecuting: false,
-                  error:
-                    resultMsg?.role === "tool_result" && resultMsg.isError
-                      ? resultMsg.content
-                      : undefined,
+                  error: resultMsg?.role === "tool_result" && resultMsg.isError ? resultMsg.content : undefined,
                 });
               }
             }
           }
         }
 
-        // If there was an agent error and no text, show the error
         if (!finalText && agentErrorRef.current) {
           finalText = `⚠️ ${agentErrorRef.current}`;
         }
 
-        // Add assistant message to UI
+        let finalMessages = updatedMessages;
         if (finalText || allToolCalls.length > 0) {
           const aiMessage: ChatMessage = {
             id: generateId(),
@@ -225,8 +241,12 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
             toolCalls: allToolCalls.length > 0 ? allToolCalls : undefined,
             isErrorMessage: !!agentErrorRef.current && !finalText.startsWith("⚠️") ? false : !!agentErrorRef.current,
           };
-          setMessages((prev) => [...prev, aiMessage]);
+          finalMessages = [...updatedMessages, aiMessage];
+          setMessages(finalMessages);
         }
+
+        // Auto-save session
+        saveCurrentSession(finalMessages, conversationRef.current);
       } catch (error: any) {
         if (error.name !== "AbortError") {
           const errorMessage: ChatMessage = {
@@ -236,7 +256,9 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
             timestamp: Date.now(),
             isErrorMessage: true,
           };
-          setMessages((prev) => [...prev, errorMessage]);
+          const finalMessages = [...updatedMessages, errorMessage];
+          setMessages(finalMessages);
+          saveCurrentSession(finalMessages, conversationRef.current);
         }
       } finally {
         setIsLoading(false);
@@ -245,14 +267,10 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
         agentRef.current = null;
       }
     },
-    [messages, isLoading, app, plugin, skills, handleAgentEvent]
+    [messages, isLoading, app, plugin, skills, handleAgentEvent, saveCurrentSession]
   );
 
-  // ─── Stop / New Chat / Delete ───────────────────────────────────────
-
-  const handleStopGeneration = useCallback(() => {
-    agentRef.current?.abort();
-  }, []);
+  // ─── Session Actions ───────────────────────────────────────────────
 
   const handleNewChat = useCallback(() => {
     agentRef.current?.abort();
@@ -261,7 +279,42 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
     setCurrentToolCalls([]);
     setIsLoading(false);
     conversationRef.current = [];
+    setCurrentSessionId(undefined);
   }, []);
+
+  const handleLoadSession = useCallback(
+    (sessionId: string) => {
+      if (sessionId === currentSessionId) return;
+
+      // Save current session first if it has messages
+      if (messages.length > 0) {
+        saveCurrentSession(messages, conversationRef.current);
+      }
+
+      const session = sessionStore.loadSession(sessionId);
+      if (session) {
+        agentRef.current?.abort();
+        setMessages(session.messages);
+        conversationRef.current = session.conversation;
+        setCurrentSessionId(session.id);
+        setCurrentStreamingText("");
+        setCurrentToolCalls([]);
+        setIsLoading(false);
+      }
+    },
+    [currentSessionId, messages, sessionStore, saveCurrentSession]
+  );
+
+  const handleDeleteSession = useCallback(
+    (sessionId: string) => {
+      sessionStore.deleteSession(sessionId);
+      if (sessionId === currentSessionId) {
+        handleNewChat();
+      }
+      refreshSessions();
+    },
+    [sessionStore, currentSessionId, handleNewChat, refreshSessions]
+  );
 
   const handleDeleteMessage = useCallback((id: string) => {
     setMessages((prev) => prev.filter((msg) => msg.id !== id));
@@ -274,7 +327,14 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
 
   return (
     <div className="pi-agent-chat">
-      <ChatControls settings={plugin.settings} onNewChat={handleNewChat} />
+      <ChatControls
+        settings={plugin.settings}
+        onNewChat={handleNewChat}
+        onLoadSession={handleLoadSession}
+        onDeleteSession={handleDeleteSession}
+        sessions={sessions}
+        currentSessionId={currentSessionId}
+      />
       <ChatMessages
         messages={messages}
         currentStreamingText={currentStreamingText}
@@ -285,7 +345,7 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
       />
       <ChatInput
         onSend={handleSendMessage}
-        onStop={handleStopGeneration}
+        onStop={() => agentRef.current?.abort()}
         isLoading={isLoading}
         settings={plugin.settings}
         app={app}
@@ -299,22 +359,14 @@ export const Chat: React.FC<ChatProps> = ({ plugin, app }) => {
 
 function getToolDisplayName(toolName: string): string {
   switch (toolName) {
-    case "read":
-      return "Read File";
-    case "write":
-      return "Write File";
-    case "edit":
-      return "Edit File";
-    case "bash":
-      return "Bash";
-    default:
-      return toolName;
+    case "read": return "Read File";
+    case "write": return "Write File";
+    case "edit": return "Edit File";
+    case "bash": return "Bash";
+    default: return toolName;
   }
 }
 
-/**
- * Find the index of the last "user" message in the conversation.
- */
 function findLastUserMessageIndex(conversation: AgentConversationMessage[]): number {
   for (let i = conversation.length - 1; i >= 0; i--) {
     if (conversation[i].role === "user") return i;

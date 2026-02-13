@@ -378,6 +378,128 @@
   padding: 4px 8px;
   border-bottom: 1px solid var(--background-modifier-border);
   min-height: 32px;
+  position: relative;
+}
+
+.pi-agent-action-btn.active {
+  color: var(--text-accent);
+  background-color: var(--background-modifier-hover);
+}
+
+/* ─── History Panel ────────────────────────────────────────────────────── */
+
+.pi-agent-history-panel {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background-color: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-top: none;
+  z-index: 50;
+  max-height: 350px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.pi-agent-history-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  font-size: var(--font-ui-smaller);
+  font-weight: 600;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.pi-agent-history-count {
+  background-color: var(--background-modifier-hover);
+  padding: 0 6px;
+  border-radius: 10px;
+  font-size: var(--font-smallest);
+  font-weight: 500;
+}
+
+.pi-agent-history-empty {
+  padding: 16px;
+  text-align: center;
+  font-size: var(--font-ui-small);
+  color: var(--text-faint);
+}
+
+.pi-agent-history-list {
+  overflow-y: auto;
+  flex: 1;
+}
+
+.pi-agent-history-item {
+  display: flex;
+  align-items: center;
+  padding: 6px 10px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--background-modifier-border);
+  gap: 6px;
+}
+
+.pi-agent-history-item:last-child {
+  border-bottom: none;
+}
+
+.pi-agent-history-item:hover {
+  background-color: var(--background-modifier-hover);
+}
+
+.pi-agent-history-item.active {
+  background-color: color-mix(in srgb, var(--interactive-accent) 10%, var(--background-secondary));
+  border-left: 2px solid var(--interactive-accent);
+}
+
+.pi-agent-history-item-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.pi-agent-history-title {
+  font-size: var(--font-ui-small);
+  color: var(--text-normal);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pi-agent-history-meta {
+  font-size: var(--font-smallest);
+  color: var(--text-faint);
+}
+
+.pi-agent-history-delete {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-s);
+  background: none;
+  border: none;
+  color: var(--text-faint);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s, color 0.15s;
+}
+
+.pi-agent-history-item:hover .pi-agent-history-delete {
+  opacity: 1;
+}
+
+.pi-agent-history-delete:hover {
+  color: var(--text-error);
+  background-color: var(--background-modifier-hover);
 }
 
 .pi-agent-model-label {
