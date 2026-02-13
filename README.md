@@ -1,6 +1,6 @@
 # Claw for Obsidian
 
-An AI coding agent plugin for Obsidian, powered by LLMs. Read, write, edit files, execute bash commands, search your vault, and use skills — all from within Obsidian.
+An AI agent plugin for Obsidian, powered by LLMs. Read, write, edit files, execute bash commands, search your vault, manage skills, and automate workflows — all from within Obsidian.
 
 ## Features
 
@@ -9,6 +9,9 @@ An AI coding agent plugin for Obsidian, powered by LLMs. Read, write, edit files
 - **File Operations** — Read, write, and edit files with diff preview and confirmation
 - **Bash Execution** — Run shell commands (desktop only) with smart confirmation and streaming output
 - **Skills System** — Load custom skill files for specialized prompts; install from GitHub
+- **Triggers & Automation** — Event-driven (vault open, file create/modify) and scheduled (cron, interval) task execution
+- **Analytics Database** — SQLite-based tracking of note views, TODO completions, and activity patterns
+- **Plugin Self-Management** — The `claw` tool lets the AI query analytics, manage skills, and control triggers
 - **Multi-Model Support** — Switch between models from Anthropic, OpenAI, Google (Gemini), and Antigravity
 - **Context Management** — Auto-include active note, `@[[note]]` references, image attachments, context compaction
 - **Session Persistence** — Auto-save conversations, history search, rename, export to Markdown
@@ -26,9 +29,9 @@ An AI coding agent plugin for Obsidian, powered by LLMs. Read, write, edit files
 
 ### Manual Install
 
-1. Download `main.js`, `styles.css`, and `manifest.json` from the [latest release](../../releases/latest)
+1. Download `main.js`, `styles.css`, `manifest.json`, and `sql-wasm.wasm` from the [latest release](../../releases/latest)
 2. Create folder `<vault>/.obsidian/plugins/claw/`
-3. Copy the three files into that folder
+3. Copy all four files into that folder
 4. Reload Obsidian and enable "Claw" in Settings → Community Plugins
 
 ### From Source
@@ -39,7 +42,7 @@ pnpm install
 pnpm build
 ```
 
-Then copy `main.js`, `styles.css`, and `manifest.json` to your vault's plugin directory.
+Then copy `main.js`, `styles.css`, `manifest.json`, and `sql-wasm.wasm` to your vault's plugin directory.
 
 ## Configuration
 
@@ -49,8 +52,21 @@ Open **Settings → Claw** to configure:
 - **API Key** — Enter your API key (or log in via Antigravity OAuth)
 - **Model** — Select the model to use (also switchable from chat input)
 - **Bash** — Enable/disable, set confirmation mode (off/smart/always), timeout, blacklist
-- **Tools** — Enable/disable individual tools
+- **Tools** — Enable/disable individual tools (read, write, edit, bash, vault)
+- **Skills** — View, create, and manage skill files
+- **Triggers** — Create event-driven or scheduled automations; enable/disable per device
 - **Auto-context** — Automatically include the active note in prompts
+
+## Tools
+
+| Tool | Description |
+|------|-------------|
+| **vault** | Search notes, list tags, view links/backlinks, folder structure, recent files |
+| **read** | Read file contents with line numbers |
+| **write** | Create or overwrite files |
+| **edit** | Surgical text replacement (search/replace) |
+| **bash** | Execute shell commands (desktop only) |
+| **claw** | Plugin self-management: query analytics DB, manage skills & triggers |
 
 ## Usage
 
@@ -72,6 +88,18 @@ Open **Settings → Claw** to configure:
 - **Claw: Send Selection to Agent** — Send selected text
 - **Claw: Export Chat** — Export current chat to a Markdown note
 - **Claw: Install Skill from GitHub** — Install a skill from a GitHub URL
+- **Claw: List Triggers** — Show all configured triggers
+- **Claw: Run Trigger Now** — Manually execute a trigger
+
+## Debugging
+
+To enable verbose debug logging, run in the Obsidian developer console (Ctrl/Cmd+Shift+I):
+
+```javascript
+localStorage.setItem("debug", "claw")
+```
+
+To disable: `localStorage.removeItem("debug")`
 
 ## Development
 
